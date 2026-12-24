@@ -2,7 +2,8 @@
 **Project Name:** Magpie (Personal Free-Item Discovery & Pickup Coordinator)  
 **Target User:** Single-user personal tool (**London, United Kingdom**)  
 **Operating Budget Constraint:** Strictly **£0/month** (hard cost ceiling)  
-**Architecture Principle:** **100% pluggable, swappable modules** behind stable contracts so any platform connector, AI model, notification channel, or scheduling backend can be ripped out and replaced independently.
+**Architecture Principle:** **100% pluggable, swappable modules** behind stable contracts so any platform connector, AI model, notification channel, or scheduling backend can be ripped out and replaced independently.  
+**Interactive Overview:** Want the quick tour instead of reading all 436 lines? Open [magpie_quest_map.html](magpie_quest_map.html) in a browser.
 
 ---
 

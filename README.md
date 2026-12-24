@@ -9,6 +9,7 @@ Personal, £0/month London/UK free-item discovery and AI pickup coordinator buil
 - **Zero-Cost Topology:** Local-primary (Core Engine, sole-source SQLite WAL, Connectors, pluggable AI adapters) + Cloudflare Free Tier edge (PWA Web UI on Cloudflare Pages, remote access via Cloudflare Tunnel + Cloudflare Access with `POST /api/actions` Bearer HMAC bypass, `ntfy` push alerts).
 
 ## Documentation
+- [Magpie Quest Map (Interactive Visual Guide)](docs/magpie_quest_map.html) — Open in a browser for a gamified, ADHD-friendly overview of the docs, 6-step hunt loop, ADRs, and phases (with per-card skim timers and `localStorage` progress).
 - [Requirements & Modular Architecture Specification](docs/requirements_spec.md)
 - [Discovery & Architectural Context](docs/discovery_context.md)
 

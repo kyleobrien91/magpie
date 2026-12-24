@@ -6,6 +6,7 @@
 > - **Initial Discovery & `/grill-me`:** Conversation [00884ad6-faef-42ef-97e1-8d9472d199f4](conversation://00884ad6-faef-42ef-97e1-8d9472d199f4) (2026-12-22 to 2026-12-24)
 > - **Independent Critical Review & Convergence:** OpenCode session `ses_d5a33149fffeWPbtWm2VNP8gHy` (`muse-ember-1.1-free` → `ZERO_ISSUES_FOUND`) + independent `Nemotron 3.5 Super VL 120B A12B` audit (2026-12-24)
 > - **Companion Specification:** [requirements_spec.md](requirements_spec.md)
+> - **Interactive Visual Guide:** [magpie_quest_map.html](magpie_quest_map.html) (open in a browser for a skim-friendly tour of these decisions, the hunt loop, and rollout phases)
 
 ---
 
