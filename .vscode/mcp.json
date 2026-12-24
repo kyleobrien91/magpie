@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "repowise": {
+      "type": "stdio",
+      "command": "repowise",
+      "args": [
+        "mcp",
+        "${workspaceFolder}",
+        "--transport",
+        "stdio"
+      ],
+      "description": "repowise: this repo's dependency graph, git history and recorded decisions, so your agent reads less and answers from evidence"
+    }
+  }
+}
