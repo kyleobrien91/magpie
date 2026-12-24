@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magpie Quest Map — ADHD-Friendly Project Guide</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body {
+      background-color: #0d101d;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #f8fafc;
+    }
+    .comic-card {
+      background-color: #171b2e;
+      border: 2.5px solid #475280;
+      box-shadow: 4px 4px 0px #05060b;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .comic-card-interactive:hover {
+      transform: translate(-2px, -2px);
+      border-color: #94a3b8;
+      box-shadow: 6px 6px 0px #05060b;
+    }
+    .comic-card-interactive:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px #05060b;
+    }
+    .comic-btn {
+      border: 2px solid #090a10;
+      box-shadow: 3px 3px 0px #05060b;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .comic-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px #05060b;
+    }
+    .comic-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #05060b;
+    }
+    .comic-pill {
+      border: 2px solid #090a10;
+      box-shadow: 2px 2px 0px #05060b;
+    }
+    .surface-sunk {
+      background-color: #101322;
+      border: 2px solid #353e63;
+    }
+    .text-soft {
+      color: #a8b3d1;
+    }
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    .mascot-bob {
+      animation: floatBob 2.6s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translateY(-56px) rotate(220deg) scale(0.4); opacity: 0; }
+    }
+    .confetti-bit {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      animation: confettiFall 0.75s ease-out forwards;
+    }
+    .tab-strip::-webkit-scrollbar { height: 4px; }
+  </style>
+</head>
+<body class="antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- HERO BANNER WITH CARTOON MAGPIE + XP BAR -->
+    <header class="comic-card rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row items-center gap-4">
+        <!-- Cartoon SVG Magpie Mascot -->
+        <div class="shrink-0 flex flex-col items-center">
+          <div class="relative w-24 h-24 rounded-2xl bg-[#132044] border-2 border-[#60a5fa] flex items-center justify-center overflow-hidden shadow-[3px_3px_0px_#05060b]">
+            <svg viewBox="0 0 120 120" class="w-22 h-22 mascot-bob" aria-label="Cartoon Magpie Mascot">
+              <!-- Night Sky Sparkles -->
+              <path d="M18 22 L21 14 L24 22 L32 25 L24 28 L21 36 L18 28 L10 25 Z" fill="#FACC15" stroke="#090A10" stroke-width="2"/>
+              <circle cx="98" cy="24" r="4" fill="#F472B6" stroke="#090A10" stroke-width="2"/>
+              <circle cx="42" cy="18" r="2" fill="#E2E8F0"/>
+              <circle cx="14" cy="52" r="1.8" fill="#7DD3FC"/>
+              <!-- Tail feathers (iridescent teal/blue) -->
+              <path d="M24 84 L8 106 L28 98 L40 88 Z" fill="#0EA5E9" stroke="#090A10" stroke-width="3" stroke-linejoin="round"/>
+              <!-- Body (dark ink back + crisp white belly) -->
+              <ellipse cx="62" cy="74" rx="28" ry="22" fill="#1E293B" stroke="#090A10" stroke-width="3"/>
+              <path d="M44 74 C44 90 80 94 86 76 C76 80 56 80 44 74 Z" fill="#F8FAFC" stroke="#090A10" stroke-width="2.5"/>
+              <!-- Wing with white flash + electric blue sheen -->
+              <path d="M40 62 C52 54 72 60 76 74 C60 76 46 74 40 62 Z" fill="#3B82F6" stroke="#090A10" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M48 64 C56 61 65 64 67 70 C58 71 51 69 48 64 Z" fill="#F8FAFC"/>
+              <!-- Head -->
+              <circle cx="72" cy="44" r="20" fill="#1E293B" stroke="#090A10" stroke-width="3"/>
+              <!-- Goggles Band -->
+              <rect x="52" y="34" width="38" height="7" rx="3" fill="#F59E0B" stroke="#090A10" stroke-width="2"/>
+              <!-- Big Cartoon Eye -->
+              <circle cx="78" cy="40" r="8.5" fill="#FFFFFF" stroke="#090A10" stroke-width="2.5"/>
+              <circle cx="80" cy="40" r="4" fill="#090A10"/>
+              <circle cx="81.5" cy="38" r="1.5" fill="#FFFFFF"/>
+              <!-- Beak -->
+              <path d="M89 41 L108 46 L89 52 Z" fill="#FACC15" stroke="#090A10" stroke-width="2.5" stroke-linejoin="round"/>
+              <!-- Shiny Freebie Tag in Beak -->
+              <rect x="96" y="48" width="18" height="13" rx="3" fill="#34D399" stroke="#090A10" stroke-width="2" transform="rotate(10 105 54)"/>
+              <text x="105" y="58" text-anchor="middle" font-size="9" font-weight="900" fill="#090A10" transform="rotate(10 105 54)">£0</text>
+              <!-- Little Orange Feet -->
+              <path d="M56 95 L54 106 M50 106 L60 106 M68 95 L70 106 M65 106 L75 106" stroke="#FB923C" stroke-width="3.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span id="levelBadge" class="mt-2 comic-pill px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-300 text-zinc-950">
+            LV.1 NESTLING
+          </span>
+        </div>
+
+        <!-- Title + Dynamic Mascot Speech Bubble + XP Bar -->
+        <div class="flex-1 w-full min-w-0 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-black tracking-tight text-slate-50">MAGPIE QUEST MAP</h1>
+                <span class="comic-pill px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-300 text-zinc-950">£0/MO MODE</span>
+                <span class="comic-pill px-2 py-0.5 rounded-md text-xs font-extrabold bg-pink-300 text-zinc-950">LONDON UK</span>
+              </div>
+              <p class="text-xs sm:text-sm text-soft mt-0.5">
+                Zero walls of text. Tap chests, flip boss rules, and collect XP to skim all project docs in 90 seconds.
+              </p>
+            </div>
+            <button id="resetBtn" class="comic-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#252b47] text-slate-100 border-[#475280] cursor-pointer">
+              ↺ Reset XP
+            </button>
+          </div>
+
+          <!-- Comic Speech Bubble -->
+          <div class="rounded-xl border-2 border-amber-400 bg-[#282112] text-amber-100 px-3.5 py-2 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-[2px_2px_0px_#05060b]">
+            <span class="text-base shrink-0">💬</span>
+            <span id="mascotSpeech">Squawk! Tap any Loot Chest below to peek inside your Magpie docs &amp; grab +25 XP!</span>
+          </div>
+
+          <!-- XP Progress Bar + Badges -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-extrabold">
+              <span id="xpLabel" class="text-slate-100">XP: 0 / 375</span>
+              <span id="unlockedCount" class="text-soft">0 / 15 discoveries</span>
+            </div>
+            <div class="w-full h-4 rounded-full border-2 border-[#475280] bg-[#0d101d] overflow-hidden">
+              <div id="xpFill" class="h-full bg-gradient-to-r from-amber-400 via-pink-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="badgeRow" class="flex flex-wrap gap-1.5 pt-1">
+              <span data-badge="map" class="px-2 py-0.5 rounded-full text-xs font-bold border border-[#353e63] text-soft opacity-65">🔒 🗺️ Map Reader</span>
+              <span data-badge="hunt" class="px-2 py-0.5 rounded-full text-xs font-bold border border-[#353e63] text-soft opacity-65">🔒 ⚡ Speed Hunter</span>
+              <span data-badge="rules" class="px-2 py-0.5 rounded-full text-xs font-bold border border-[#353e63] text-soft opacity-65">🔒 🧩 Rule Master</span>
+              <span data-badge="quests" class="px-2 py-0.5 rounded-full text-xs font-bold border border-[#353e63] text-soft opacity-65">🔒 🏆 Boss Planner</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- GAME ZONE TABS -->
+    <nav class="tab-strip flex gap-2 overflow-x-auto pb-1 whitespace-nowrap" role="tablist">
+      <button data-tab="loot" class="tab-btn comic-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer bg-amber-300 text-zinc-950">
+        🗺️ 1. Loot Map (Docs)
+      </button>
+      <button data-tab="hunt" class="tab-btn comic-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer bg-[#1e233b] text-slate-100 border-[#475280]">
+        ⚡ 2. How Magpie Hunts
+      </button>
+      <button data-tab="rules" class="tab-btn comic-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer bg-[#1e233b] text-slate-100 border-[#475280]">
+        🧩 3. 6 Boss Rules (ADRs)
+      </button>
+      <button data-tab="quests" class="tab-btn comic-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer bg-[#1e233b] text-slate-100 border-[#475280]">
+        🏆 4. Quest Log (Phases)
+      </button>
+    </nav>
+
+    <!-- TAB 1: LOOT MAP (THE 4 PROJECT DOCS / ASSETS) -->
+    <section id="panel-loot" class="tab-panel space-y-4 pop-in">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="chestGrid"></div>
+
+      <!-- Detail Loot Inspector -->
+      <div id="chestDetail" class="comic-card rounded-2xl p-4 sm:p-5 pop-in">
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b-2 border-dashed border-[#353e63]">
+          <div class="flex items-center gap-3">
+            <span id="detailIcon" class="w-12 h-12 rounded-xl border-2 border-[#090a10] flex items-center justify-center text-2xl bg-amber-300 text-zinc-950 shadow-[2px_2px_0px_#05060b]">📘</span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="detailTitle" class="text-lg font-black text-slate-50">README.md</h2>
+                <span id="detailTag" class="comic-pill px-2 py-0.5 rounded-md text-xs font-extrabold bg-sky-300 text-zinc-950">31 lines</span>
+              </div>
+              <p id="detailPath" class="text-xs font-mono text-soft">/home/user/development/magpie/README.md</p>
+            </div>
+          </div>
+          <div id="detailTimerWrap" class="flex flex-col items-end gap-1.5 min-w-[190px]">
+            <div id="detailClaimStatus" class="comic-pill px-3 py-1.5 rounded-xl text-xs font-black bg-[#252b47] text-amber-300 flex items-center gap-1.5">
+              ⏱ Click a card to start (0/10s)
+            </div>
+            <div class="w-full h-2.5 rounded-full border border-[#475280] bg-[#0d101d] overflow-hidden">
+              <div id="detailTimerBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="detailSnacks" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4"></div>
+
+        <div class="mt-4 rounded-xl border-2 border-sky-400 bg-[#0e2238] text-sky-100 px-3.5 py-2.5 text-xs sm:text-sm font-bold flex items-center gap-2 shadow-[2px_2px_0px_#05060b]">
+          <span>🎯</span>
+          <span id="detailWhen">Open this when you want a 10-second folder map of the monorepo.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HOW MAGPIE HUNTS (INTERACTIVE COMIC PIPELINE) -->
+    <section id="panel-hunt" class="tab-panel hidden space-y-4 pop-in">
+      <div class="comic-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-50">⚡ The 6-Step Freebie Hunt Loop</h2>
+            <p class="text-xs text-soft">Watch how Magpie snags a free broken ThinkPad T480 for its intact LCD screen.</p>
+          </div>
+          <div class="flex gap-2">
+            <button id="simBtn" class="comic-btn px-3.5 py-2 rounded-xl text-xs font-black bg-pink-300 text-zinc-950 cursor-pointer">
+              ▶ Run Demo Hunt!
+            </button>
+            <button id="undoDemoBtn" class="hidden comic-btn px-3 py-2 rounded-xl text-xs font-black bg-amber-300 text-zinc-950 cursor-pointer">
+              ⏪ Test 3-Min Undo!
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Step Comic Cards -->
+        <div id="huntSteps" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+        <!-- Live Demo Feed Box -->
+        <div id="simBox" class="surface-sunk rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-black">
+            <span id="simStageLabel" class="comic-pill px-2 py-0.5 rounded-md bg-violet-300 text-zinc-950">READY TO HUNT</span>
+            <span id="simCostBadge" class="comic-pill px-2 py-0.5 rounded-md bg-emerald-300 text-zinc-950">TOTAL COST: £0.00</span>
+          </div>
+          <p id="simLog" class="text-xs sm:text-sm font-bold text-slate-100">
+            Hit <span class="underline">▶ Run Demo Hunt!</span> (or tap any step card above) to see the exact pipeline from <code class="text-amber-300">docs/requirements_spec.md</code> in action!
+          </p>
+        </div>
+      </div>
+
+      <!-- Mini Visual: Safety Shield & Platforms -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="comic-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-sm font-black text-slate-50 flex items-center gap-2">
+            <span class="comic-pill px-2 py-0.5 rounded-md bg-emerald-300 text-zinc-950">🛡️ SHIELD</span>
+            AI Guardrails (Always On)
+          </h3>
+          <div class="space-y-1.5 text-xs text-slate-200">
+            <div class="flex items-center gap-2"><span class="font-black text-emerald-400">YES ✅</span> First name, London outcode (e.g. E8), pickup windows</div>
+            <div class="flex items-center gap-2"><span class="font-black text-amber-400">LATER ⏳</span> Burner phone ONLY after pickup time agreed (Phase 3)</div>
+            <div class="flex items-center gap-2"><span class="font-black text-rose-400">BLOCK 🚫</span> Home address, full name, bank details, courier-fee scams</div>
+            <div class="flex items-center gap-2"><span class="font-black text-violet-400">ISOLATE 🔒</span> AI runs in empty cwd with zero tools / zero MCP</div>
+          </div>
+        </div>
+
+        <div class="comic-card rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-sm font-black text-slate-50 flex items-center gap-2">
+            <span class="comic-pill px-2 py-0.5 rounded-md bg-sky-300 text-zinc-950">📡 RADAR</span>
+            6 London Platforms (Pluggable)
+          </h3>
+          <div class="flex flex-wrap gap-1.5 text-xs font-extrabold">
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-emerald-300 text-zinc-950">P1: Trash Nothing (Read-only → Deep-link)</span>
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-emerald-300 text-zinc-950">P1: Gumtree Freebies</span>
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-emerald-300 text-zinc-950">P1: Craigslist London (Email-relay)</span>
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-violet-300 text-zinc-950">P3: Olio</span>
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-violet-300 text-zinc-950">P3: Facebook Marketplace</span>
+            <span class="comic-pill px-2.5 py-1 rounded-lg bg-violet-300 text-zinc-950">P3: Nextdoor Free Finds</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 6 BOSS RULES (FLIP-CARD ADRs) -->
+    <section id="panel-rules" class="tab-panel hidden space-y-3 pop-in">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs sm:text-sm font-bold text-soft">
+          Tap any Power-Up card to flip between <span class="text-emerald-300 font-black">LOCKED IN ✅</span> and <span class="text-rose-300 font-black">YEETED ❌</span> (stored as active Repowise ADRs!).
+        </p>
+        <button id="flipAllBtn" class="comic-btn px-3 py-1 rounded-lg text-xs font-black bg-sky-300 text-zinc-950 cursor-pointer">
+          🔄 Flip All Cards
+        </button>
+      </div>
+      <div id="adrGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 4: QUEST LOG (PHASED ROADMAP) -->
+    <section id="panel-quests" class="tab-panel hidden space-y-4 pop-in">
+      <div class="rounded-xl border-2 border-pink-400 bg-[#321528] text-pink-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[3px_3px_0px_#05060b]">
+        <div class="text-xs sm:text-sm font-black">
+          📍 CURRENT CHECKPOINT: Docs committed on <code class="text-amber-300">main</code> &amp; Repowise fully powered up → Next up is <u class="text-amber-200">Phase 0 Spikes</u>!
+        </div>
+        <span class="comic-pill px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-300 text-zinc-950">READY FOR PHASE 0</span>
+      </div>
+
+      <div id="phaseGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </section>
+
+  </div>
+
+  <script>
+    // --- DATA ---
+    const CHESTS = [
+      {
+        id: 'doc-readme',
+        icon: '📘',
+        color: 'bg-sky-300',
+        title: 'README.md',
+        badge: '31 lines · Quick Map',
+        path: 'README.md',
+        pitch: 'The 10-second front door & folder blueprint.',
+        when: 'Open this when you forget where plugins, configs, or core code live.',
+        snacks: [
+          { icon: '🎯', head: 'Elevator Pitch', body: 'London £0 freebie hunter + broken donor-electronics matcher.' },
+          { icon: '🧩', head: 'Folder Blueprint', body: 'packages/contracts, packages/core, apps/web, plugins/*.' },
+          { icon: '⚙️', head: '1 Control File', body: 'Everything toggles via config/plugins.config.yaml.' }
+        ]
+      },
+      {
+        id: 'doc-spec',
+        icon: '📜',
+        color: 'bg-amber-300',
+        title: 'Requirements Spec',
+        badge: '436 lines · The Blueprint',
+        path: 'docs/requirements_spec.md',
+        pitch: 'The master game manual: contracts, state machines, guardrails & phases.',
+        when: 'Open this before building any plugin, API route, or state transition.',
+        snacks: [
+          { icon: '🔌', head: '5 Clean Contracts', body: 'Connector, AI Router, Notifier, Availability, SQLite Storage.' },
+          { icon: '🔁', head: 'Bulletproof States', body: 'Parallel leads, 3-min Undo grace, ManualOutreach & anti-zombie timers.' },
+          { icon: '🔐', head: '£0 Security Stack', body: 'Local SQLite + CF Pages/Tunnel/Access + Bearer HMAC actions.' }
+        ]
+      },
+      {
+        id: 'doc-discovery',
+        icon: '🧭',
+        color: 'bg-pink-300',
+        title: 'Discovery Context',
+        badge: '102 lines · The "Why"',
+        path: 'docs/discovery_context.md',
+        pitch: 'All 19 /grill-me decisions, rejected ideas & OpenCode audit findings.',
+        when: 'Open this so future-you (or an AI) never re-debates settled choices.',
+        snacks: [
+          { icon: '🧪', head: 'Real Checks Done', body: 'Proved Trash Nothing v1.4 is read-only & Clapham collides outside London.' },
+          { icon: '🥊', head: 'Cross-Agent Audit', body: 'Reviewed by OpenCode + Nemotron down to ZERO_ISSUES_FOUND.' },
+          { icon: '🚫', head: 'No-Go Traps Fixed', body: 'Caught OpenCode 3.4k token overhead, MCP leaks & URL token leaks.' }
+        ]
+      },
+      {
+        id: 'doc-repowise',
+        icon: '🧠',
+        color: 'bg-emerald-300',
+        title: 'Repowise AI Brain',
+        badge: 'Live · 6 Active ADRs',
+        path: '.repowise/ + AGENTS.md',
+        pitch: 'Local semantic search, £0 OpenCode Q&A, security hooks & 6 active laws.',
+        when: 'Already running live at 127.0.0.1:3000 — agents query this automatically!',
+        snacks: [
+          { icon: '🔎', head: 'Local FastEmbed RAG', body: '62 items indexed locally on CPU — zero API cost.' },
+          { icon: '🛡️', head: 'Commit Shields', body: 'Pre-commit secret/security check + agent health gate active.' },
+          { icon: '⚖️', head: '6 Active Decisions', body: 'All core Magpie rules auto-loaded at agent session start.' }
+        ]
+      }
+    ];
+
+    const HUNT_STEPS = [
+      {
+        step: 1, icon: '📝', color: 'bg-sky-300', title: 'Wish Drop',
+        short: 'Type "ThinkPad T480 screen" → AI expands keywords & donor laptops.',
+        demo: '📝 You type: "Replacement LCD for ThinkPad T480". AI drafts keywords + flags donor models (T470/T480/T490) as [UNVERIFIED] until you tick Approve!'
+      },
+      {
+        step: 2, icon: '📡', color: 'bg-amber-300', title: 'London Radar',
+        short: 'Pluggable connectors scan Trash Nothing, Gumtree & Craigslist.',
+        demo: '📡 Craigslist London spots: "FREE dead ThinkPad T480 - won\'t charge, screen mint (Clapham SW4)". London centroid table confirms SW4 (not Lancashire!).'
+      },
+      {
+        step: 3, icon: '🧠', color: 'bg-violet-300', title: '2-Stage Brain',
+        short: 'Free Stage-1 filter (£0, travel +25% margin) → Stage-2 photo check.',
+        demo: '🧠 Stage 1 passes (£0, 22m Tube + backpack OK). Stage 2 vision model inspects photo: intact 14" screen → MATCH_HIGH (confidence: 0.88 ≥ 0.75)!'
+      },
+      {
+        step: 4, icon: '⚡', color: 'bg-pink-300', title: 'Speed Claim',
+        short: 'Auto-sends polite claim (or 1-tap deep-link if read-only) + guards PII.',
+        demo: '⚡ Semi-Auto sends email-relay claim: "Hi! I\'m in E8 and can collect today 6-8pm!" Policy validator confirms zero address/surname/scam leaks.'
+      },
+      {
+        step: 5, icon: '📱', color: 'bg-orange-300', title: 'ntfy Ping',
+        short: 'Redacted push alert → 1-tap Bearer HMAC approve on follow-up.',
+        demo: '📱 Giver replies "6:30pm by Clapham Common station works!" → Redacted ntfy ping hits your phone → 1-tap HMAC Approve locks in PickupScheduled!'
+      },
+      {
+        step: 6, icon: '🎉', color: 'bg-emerald-300', title: 'Bagged It!',
+        short: 'Confirm Picked Up → 3-min Undo safety → polite cancel to backups.',
+        demo: '🎉 You tap "Confirm Picked Up"! 3-minute Undo window opens (try the Undo button!), then polite auto-cancel messages go to 2 backup leads!'
+      }
+    ];
+
+    const ADRS = [
+      {
+        id: 'adr-1', num: '#1', color: 'bg-sky-300', icon: '🧩',
+        title: 'Pluggable TS Monorepo',
+        locked: 'Unified TypeScript workspace (packages/contracts, core, apps/web, plugins/*) toggled by 1 YAML config + worker_threads.',
+        yeeted: ['Python + TS split stack', 'Out-of-process microservices everywhere', 'Single flat folder']
+      },
+      {
+        id: 'adr-2', num: '#2', color: 'bg-emerald-300', icon: '🪙',
+        title: 'Hard £0/Mo Local-First',
+        locked: 'Always-on local box (London IP + sole SQLite WAL DB) + Cloudflare Pages/Tunnel + hard quota circuit breakers.',
+        yeeted: ['GCP e2-micro primary (US IP, 1GB RAM)', 'Multi-host cloud DB sync', 'Paid APIs/proxies']
+      },
+      {
+        id: 'adr-3', num: '#3', color: 'bg-violet-300', icon: '🤖',
+        title: 'Isolated OpenCode Router',
+        locked: 'IAIProvider interface day 1: dual-mode OpenCode in empty cwd (zero tools/MCP/plugins) + free HTTP vision failover.',
+        yeeted: ['Hardcoded vendor SDK in core', 'Running OpenCode inside repo cwd', 'Silent vision→text downgrade']
+      },
+      {
+        id: 'adr-4', num: '#4', color: 'bg-amber-300', icon: '⏪',
+        title: 'Parallel Hunt + 3m Undo',
+        locked: 'Semi-Auto default, read-only deep-link fallback, parallel leads until pickup confirmed, 3-min state-preserving Undo.',
+        yeeted: ['Pausing search when 1 pickup scheduled', 'Instant irreversible cancel', 'Full Autopilot day 1']
+      },
+      {
+        id: 'adr-5', num: '#5', color: 'bg-pink-300', icon: '🔐',
+        title: 'CF Access + Bearer HMAC',
+        locked: 'Cloudflare Access OTP gate + Bypass on POST /api/actions with single-use scoped Bearer/body HMAC tokens + redacted ntfy.',
+        yeeted: ['Tokens in URL query/path', 'Custom password auth system', 'Unredacted public ntfy alerts']
+      },
+      {
+        id: 'adr-6', num: '#6', color: 'bg-orange-300', icon: '🗺️',
+        title: 'London Donor Matcher',
+        locked: '£0 Stage-1 filter + bundled London centroids + Europe/London door-to-door travel buffers + Stage-2 vision & clarifying Qs.',
+        yeeted: ['Unfiltered postcodes.io /places', 'Text-only photo-blind matching', 'Haggling paid listings']
+      }
+    ];
+
+    const PHASES = [
+      {
+        id: 'phase-0', badge: 'NEXT UP 🔥', color: 'bg-amber-300', icon: '🧪',
+        title: 'Phase 0: Spikes & Skeleton',
+        goal: 'De-risk the hard stuff & pass offline simulation.',
+        tasks: [
+          'Run 4 quick Go/No-Go spikes (OpenCode isolation, Trash Nothing, Gumtree, Craigslist)',
+          'Pick pnpm/npm, SQLite driver & React/SvelteKit',
+          'Scaffold monorepo + contracts + SQLite WAL + Mock plugins'
+        ]
+      },
+      {
+        id: 'phase-1', badge: 'FIRST REAL LOOT', color: 'bg-sky-300', icon: '🚀',
+        title: 'Phase 1: Pilots, PWA & ntfy',
+        goal: '48h live London run + 1 real matched lead end-to-end!',
+        tasks: [
+          'Plug in AI intake + Stage-1 London filter & travel heuristic',
+          'Launch mobile PWA on Cloudflare Pages + Tunnel + Access + ntfy',
+          'Wire Trash Nothing, Gumtree & Craigslist email-relay connectors'
+        ]
+      },
+      {
+        id: 'phase-2', badge: 'AI SUPERPOWERS', color: 'bg-pink-300', icon: '🧠',
+        title: 'Phase 2: Vision, Guardrails & Undo',
+        goal: 'Multimodal checks, Semi-Auto claims & polite auto-cancel.',
+        tasks: [
+          'Worker-thread photo dedup + Stage-2 vision confidence routing',
+          'Semi-Auto outreach, PII/scam guardrails & HumanTakeover',
+          '3-min Undo grace window, auto-cancel & anti-zombie timers'
+        ]
+      },
+      {
+        id: 'phase-3', badge: 'FINAL BOSS 👑', color: 'bg-violet-300', icon: '🏙️',
+        title: 'Phase 3: Full London + Autopilot',
+        goal: 'High-density platforms & hands-free scheduling.',
+        tasks: [
+          'Add Olio, Facebook Marketplace & Nextdoor (isolated child process)',
+          'Add Local Ollama + optional Telegram / Calendar / TfL live API',
+          'Unlock per-item Full Autopilot + post-agreement burner phone'
+        ]
+      }
+    ];
+
+    // --- STATE ---
+    const STORAGE_KEY = 'magpie_quest_map_state_v1';
+    const SKIM_REQUIRED_SECONDS = 10;
+    const SKIM_REQUIRED_MS = SKIM_REQUIRED_SECONDS * 1000;
+    const claimed = new Set();
+    const flipped = new Set();
+    const checkedPhases = new Set();
+    const chestElapsedMs = {}; // accumulated ms spent per Loot Map card
+    let selectedChestId = CHESTS[0].id;
+    let activeSkimChestId = null; // only starts after user clicks a card
+    let currentTab = 'loot';
+    let lastTickAt = null;
+    let skimTimer = null;
+    let activeSimStep = -1;
+    let simTimer = null;
+    const TOTAL_ITEMS = CHESTS.length + ADRS.length + PHASES.length + 1; // 15 items * 25 XP = 375 XP
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          claimed: Array.from(claimed),
+          flipped: Array.from(flipped),
+          checkedPhases: Array.from(checkedPhases),
+          chestElapsedMs,
+          selectedChestId
+        }));
+      } catch (_) {}
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return;
+        if (Array.isArray(data.claimed)) data.claimed.forEach(id => claimed.add(id));
+        if (Array.isArray(data.flipped)) data.flipped.forEach(id => flipped.add(id));
+        if (Array.isArray(data.checkedPhases)) data.checkedPhases.forEach(id => checkedPhases.add(id));
+        if (data.chestElapsedMs && typeof data.chestElapsedMs === 'object') {
+          Object.entries(data.chestElapsedMs).forEach(([k, v]) => {
+            if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+              chestElapsedMs[k] = Math.min(SKIM_REQUIRED_MS, v);
+            }
+          });
+        }
+        if (typeof data.selectedChestId === 'string' && CHESTS.some(c => c.id === data.selectedChestId)) {
+          selectedChestId = data.selectedChestId;
+        }
+      } catch (_) {}
+    }
+
+    function getChestElapsed(id) {
+      return Math.min(SKIM_REQUIRED_MS, chestElapsedMs[id] || 0);
+    }
+
+    function updateSkimTimerUI() {
+      const c = CHESTS.find(x => x.id === selectedChestId);
+      const isDone = claimed.has(c.id);
+      const elapsedMs = getChestElapsed(c.id);
+      const elapsedSec = Math.floor(elapsedMs / 1000);
+      const pct = isDone ? 100 : Math.min(100, Math.round((elapsedMs / SKIM_REQUIRED_MS) * 100));
+      const isRunning = activeSkimChestId === c.id && currentTab === 'loot' && !document.hidden && !isDone;
+
+      const statusEl = document.getElementById('detailClaimStatus');
+      const barEl = document.getElementById('detailTimerBar');
+      if (statusEl) {
+        if (isDone) {
+          statusEl.textContent = '✅ Skimmed (+25 XP Earned!)';
+          statusEl.className = 'comic-pill px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-300 text-zinc-950 flex items-center gap-1.5';
+        } else if (isRunning) {
+          statusEl.textContent = `⏱ Skimming… ${elapsedSec}s / ${SKIM_REQUIRED_SECONDS}s`;
+          statusEl.className = 'comic-pill px-3 py-1.5 rounded-xl text-xs font-black bg-amber-300 text-zinc-950 flex items-center gap-1.5';
+        } else if (elapsedMs > 0) {
+          statusEl.textContent = `⏸ Paused: ${elapsedSec}s / ${SKIM_REQUIRED_SECONDS}s`;
+          statusEl.className = 'comic-pill px-3 py-1.5 rounded-xl text-xs font-black bg-[#252b47] text-sky-300 flex items-center gap-1.5';
+        } else {
+          statusEl.textContent = `⏱ Click a card to start (0/${SKIM_REQUIRED_SECONDS}s)`;
+          statusEl.className = 'comic-pill px-3 py-1.5 rounded-xl text-xs font-black bg-[#252b47] text-amber-300 flex items-center gap-1.5';
+        }
+      }
+      if (barEl) {
+        barEl.style.width = pct + '%';
+      }
+
+      // Update per-card timer readout, mini bar & XP badge without re-rendering whole grid
+      CHESTS.forEach(ch => {
+        const badge = document.querySelector(`[data-chest-badge="${ch.id}"]`);
+        const timerText = document.querySelector(`[data-chest-timer="${ch.id}"]`);
+        const timerBar = document.querySelector(`[data-chest-bar="${ch.id}"]`);
+        const done = claimed.has(ch.id);
+        const ms = getChestElapsed(ch.id);
+        const sec = Math.floor(ms / 1000);
+        const chPct = done ? 100 : Math.min(100, Math.round((ms / SKIM_REQUIRED_MS) * 100));
+        const running = activeSkimChestId === ch.id && currentTab === 'loot' && !document.hidden && !done;
+
+        if (badge) {
+          if (done) {
+            badge.className = 'shrink-0 comic-pill px-2 py-0.5 rounded-full text-xs font-black bg-emerald-300 text-zinc-950';
+            badge.textContent = '✓ XP';
+          } else {
+            badge.className = 'shrink-0 comic-pill px-2 py-0.5 rounded-full text-xs font-black bg-[#252b47] text-amber-300';
+            badge.textContent = '+25';
+          }
+        }
+        if (timerText) {
+          if (done) {
+            timerText.className = 'text-[11px] font-black text-emerald-400 tabular-nums shrink-0';
+            timerText.textContent = `✅ ${SKIM_REQUIRED_SECONDS}s / ${SKIM_REQUIRED_SECONDS}s`;
+          } else if (running) {
+            timerText.className = 'text-[11px] font-black text-amber-300 tabular-nums shrink-0';
+            timerText.textContent = `⏱ ${sec}s / ${SKIM_REQUIRED_SECONDS}s`;
+          } else if (ms > 0) {
+            timerText.className = 'text-[11px] font-black text-sky-300 tabular-nums shrink-0';
+            timerText.textContent = `⏸ ${sec}s / ${SKIM_REQUIRED_SECONDS}s`;
+          } else {
+            timerText.className = 'text-[11px] font-bold text-soft tabular-nums shrink-0';
+            timerText.textContent = `⏱ 0s / ${SKIM_REQUIRED_SECONDS}s`;
+          }
+        }
+        if (timerBar) {
+          timerBar.style.width = chPct + '%';
+          timerBar.className = `h-full transition-all duration-150 ${done ? 'bg-emerald-400' : running ? 'bg-amber-400' : 'bg-sky-400'}`;
+        }
+      });
+    }
+
+    function stopSkimLoop() {
+      if (skimTimer !== null) {
+        clearInterval(skimTimer);
+        skimTimer = null;
+      }
+      lastTickAt = null;
+    }
+
+    function tickSkimTimer() {
+      if (!activeSkimChestId || currentTab !== 'loot' || document.hidden) {
+        lastTickAt = null;
+        return;
+      }
+      if (claimed.has(activeSkimChestId)) {
+        stopSkimLoop();
+        updateSkimTimerUI();
+        return;
+      }
+      const now = performance.now();
+      const prevSec = Math.floor((chestElapsedMs[activeSkimChestId] || 0) / 1000);
+      if (lastTickAt !== null) {
+        const delta = Math.max(0, now - lastTickAt);
+        chestElapsedMs[activeSkimChestId] = Math.min(SKIM_REQUIRED_MS, (chestElapsedMs[activeSkimChestId] || 0) + delta);
+      }
+      lastTickAt = now;
+      if (Math.floor(chestElapsedMs[activeSkimChestId] / 1000) !== prevSec) {
+        saveProgress();
+      }
+
+      if (chestElapsedMs[activeSkimChestId] >= SKIM_REQUIRED_MS) {
+        const id = activeSkimChestId;
+        const chest = CHESTS.find(c => c.id === id);
+        stopSkimLoop();
+        const wrap = document.getElementById('detailTimerWrap');
+        const rect = wrap ? wrap.getBoundingClientRect() : null;
+        const fakeEvt = rect ? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 } : null;
+        awardXP(id, `Nice! ${chest.title} auto-marked skimmed after ${SKIM_REQUIRED_SECONDS}s! (+25 XP)`, fakeEvt);
+        renderChests();
+        renderChestDetail();
+        return;
+      }
+      updateSkimTimerUI();
+    }
+
+    function ensureSkimLoop() {
+      if (activeSkimChestId && currentTab === 'loot' && !document.hidden && !claimed.has(activeSkimChestId)) {
+        lastTickAt = performance.now();
+        if (skimTimer === null) {
+          skimTimer = setInterval(tickSkimTimer, 100);
+        }
+      } else {
+        stopSkimLoop();
+      }
+      updateSkimTimerUI();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        tickSkimTimer(); // flush elapsed time before hiding
+        saveProgress();
+        stopSkimLoop();
+        updateSkimTimerUI();
+      } else {
+        ensureSkimLoop();
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      tickSkimTimer();
+      saveProgress();
+    });
+
+    // --- HELPERS ---
+    function spawnConfetti(x, y) {
+      const colors = ['#FACC15', '#34D399', '#38BDF8', '#F472B6', '#A78BFA', '#FB923C'];
+      for (let i = 0; i < 10; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-bit';
+        el.style.left = (x + (Math.random() - 0.5) * 60) + 'px';
+        el.style.top = (y + (Math.random() - 0.5) * 20) + 'px';
+        el.style.width = '8px';
+        el.style.height = '8px';
+        el.style.borderRadius = i % 2 ? '50%' : '2px';
+        el.style.background = colors[i % colors.length];
+        el.style.border = '1.5px solid #18181B';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 780);
+      }
+    }
+
+    function setSpeech(text) {
+      document.getElementById('mascotSpeech').textContent = text;
+    }
+
+    function awardXP(id, speech, evt) {
+      if (!claimed.has(id)) {
+        claimed.add(id);
+        if (evt && evt.clientX) spawnConfetti(evt.clientX, evt.clientY);
+      }
+      if (speech) setSpeech(speech);
+      saveProgress();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const xp = claimed.size * 25;
+      const maxXp = TOTAL_ITEMS * 25;
+      const pct = Math.min(100, Math.round((xp / maxXp) * 100));
+      document.getElementById('xpLabel').textContent = `XP: ${xp} / ${maxXp}`;
+      document.getElementById('unlockedCount').textContent = `${claimed.size} / ${TOTAL_ITEMS} discoveries`;
+      document.getElementById('xpFill').style.width = pct + '%';
+
+      const lvl = xp >= 300 ? 'LV.4 MASTER MAGPIE 👑'
+                : xp >= 200 ? 'LV.3 LONDON LEGEND ⚡'
+                : xp >= 100 ? 'LV.2 SHINY HUNTER ✨'
+                : 'LV.1 NESTLING 🐣';
+      document.getElementById('levelBadge').textContent = lvl;
+
+      // Badges
+      const hasMap = CHESTS.every(c => claimed.has(c.id));
+      const hasHunt = activeSimStep === 5 || claimed.has('hunt-demo');
+      const hasRules = ADRS.filter(a => claimed.has(a.id)).length >= 3;
+      const hasQuests = PHASES.some(p => claimed.has(p.id));
+
+      toggleBadge('map', hasMap, '🗺️ Map Reader', 'bg-amber-300');
+      toggleBadge('hunt', hasHunt, '⚡ Speed Hunter', 'bg-pink-300');
+      toggleBadge('rules', hasRules, '🧩 Rule Master', 'bg-sky-300');
+      toggleBadge('quests', hasQuests, '🏆 Boss Planner', 'bg-emerald-300');
+    }
+
+    function toggleBadge(key, unlocked, label, colorClass) {
+      const el = document.querySelector(`[data-badge="${key}"]`);
+      if (!el) return;
+      if (unlocked) {
+        el.className = `comic-pill px-2.5 py-0.5 rounded-full text-xs font-black text-zinc-950 ${colorClass}`;
+        el.textContent = `✓ ${label}`;
+      } else {
+        el.className = 'px-2 py-0.5 rounded-full text-xs font-bold border border-[#353e63] text-soft opacity-65';
+        el.textContent = `🔒 ${label}`;
+      }
+    }
+
+    // --- RENDER TAB 1: LOOT CHESTS ---
+    function renderChests() {
+      const grid = document.getElementById('chestGrid');
+      grid.innerHTML = CHESTS.map(c => {
+        const isSel = c.id === selectedChestId;
+        const isDone = claimed.has(c.id);
+        return `
+          <button data-chest="${c.id}" class="comic-card comic-card-interactive text-left rounded-2xl p-3.5 cursor-pointer ${isSel ? 'ring-4 ring-amber-400 border-amber-300' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-11 h-11 shrink-0 rounded-xl border-2 border-[#090a10] ${c.color} text-zinc-950 flex items-center justify-center text-2xl shadow-[2px_2px_0px_#05060b]">${c.icon}</span>
+                <div class="min-w-0">
+                  <div class="font-black text-sm sm:text-base text-slate-50 truncate">${c.title}</div>
+                  <div class="text-xs text-soft font-semibold">${c.badge}</div>
+                </div>
+              </div>
+              <span data-chest-badge="${c.id}" class="shrink-0 comic-pill px-2 py-0.5 rounded-full text-xs font-black ${isDone ? 'bg-emerald-300 text-zinc-950' : 'bg-[#252b47] text-amber-300'}">
+                ${isDone ? '✓ XP' : '+25'}
+              </span>
+            </div>
+            <p class="mt-2.5 text-xs font-semibold text-soft leading-snug">${c.pitch}</p>
+            <div class="mt-3 pt-2 border-t border-dashed border-[#353e63] flex items-center gap-2">
+              <div class="flex-1 h-2 rounded-full border border-[#475280] bg-[#0d101d] overflow-hidden">
+                <div data-chest-bar="${c.id}" class="h-full transition-all duration-150 bg-sky-400" style="width: 0%"></div>
+              </div>
+              <span data-chest-timer="${c.id}" class="text-[11px] font-bold text-soft tabular-nums shrink-0">⏱ 0s / ${SKIM_REQUIRED_SECONDS}s</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-chest]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          // Flush time on the previously active card before switching
+          if (activeSkimChestId && activeSkimChestId !== btn.dataset.chest) {
+            tickSkimTimer();
+          }
+          selectedChestId = btn.dataset.chest;
+          activeSkimChestId = selectedChestId;
+          const chest = CHESTS.find(c => c.id === selectedChestId);
+          if (claimed.has(chest.id)) {
+            setSpeech(`${chest.title} is already skimmed! (+25 XP earned)`);
+          } else {
+            const left = Math.max(1, Math.ceil((SKIM_REQUIRED_MS - getChestElapsed(chest.id)) / 1000));
+            setSpeech(`Opened ${chest.title}! Keep it open for ${left}s more (cumulative) to auto-earn +25 XP.`);
+          }
+          renderChests();
+          renderChestDetail();
+          ensureSkimLoop();
+        });
+      });
+    }
+
+    function renderChestDetail() {
+      const c = CHESTS.find(x => x.id === selectedChestId);
+      document.getElementById('detailIcon').textContent = c.icon;
+      document.getElementById('detailIcon').className = `w-12 h-12 rounded-xl border-2 border-[#090a10] flex items-center justify-center text-2xl ${c.color} text-zinc-950 shadow-[2px_2px_0px_#05060b]`;
+      document.getElementById('detailTitle').textContent = c.title;
+      document.getElementById('detailTag').textContent = c.badge;
+      document.getElementById('detailPath').textContent = c.path;
+      document.getElementById('detailWhen').textContent = c.when;
+      updateSkimTimerUI();
+
+      document.getElementById('detailSnacks').innerHTML = c.snacks.map(s => `
+        <div class="surface-sunk rounded-xl p-3 space-y-1">
+          <div class="text-xs font-black text-slate-50 flex items-center gap-1.5"><span>${s.icon}</span><span>${s.head}</span></div>
+          <p class="text-xs text-soft leading-snug">${s.body}</p>
+        </div>
+      `).join('');
+    }
+
+    // --- RENDER TAB 2: HUNT PIPELINE ---
+    function renderHuntSteps() {
+      const container = document.getElementById('huntSteps');
+      container.innerHTML = HUNT_STEPS.map((s, idx) => {
+        const active = idx === activeSimStep;
+        const passed = idx < activeSimStep;
+        return `
+          <button data-step="${idx}" class="comic-card comic-card-interactive text-left rounded-xl p-3 cursor-pointer bg-[#101322] ${active ? 'ring-4 ring-pink-400 border-pink-300 scale-[1.01]' : ''}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="comic-pill px-2 py-0.5 rounded-md text-xs font-black text-zinc-950 ${s.color}">${s.icon} STEP ${s.step}</span>
+              <span class="text-xs font-black ${passed || active ? 'text-emerald-400' : 'text-soft'}">
+                ${active ? '● LIVE' : passed ? '✓ DONE' : ''}
+              </span>
+            </div>
+            <div class="font-black text-sm text-slate-50 mt-2">${s.title}</div>
+            <p class="text-xs text-soft mt-0.5 leading-snug">${s.short}</p>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-step]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          clearInterval(simTimer);
+          const idx = Number(btn.dataset.step);
+          showHuntStep(idx, e);
+        });
+      });
+    }
+
+    function showHuntStep(idx, evt) {
+      activeSimStep = idx;
+      const s = HUNT_STEPS[idx];
+      document.getElementById('simStageLabel').textContent = `STEP ${s.step}: ${s.title.toUpperCase()}`;
+      document.getElementById('simLog').textContent = s.demo;
+      document.getElementById('undoDemoBtn').classList.toggle('hidden', idx !== 5);
+      if (idx === 5) {
+        awardXP('hunt-demo', 'BOOM! ThinkPad LCD bagged for £0 — Speed Hunter badge unlocked!', evt);
+      } else {
+        setSpeech(`Step ${s.step}/6 (${s.title}) — watch how zero-cost filtering keeps AI calls tiny!`);
+      }
+      renderHuntSteps();
+    }
+
+    document.getElementById('simBtn').addEventListener('click', (e) => {
+      clearInterval(simTimer);
+      let i = 0;
+      showHuntStep(0, e);
+      simTimer = setInterval(() => {
+        i++;
+        if (i >= HUNT_STEPS.length) {
+          clearInterval(simTimer);
+          return;
+        }
+        showHuntStep(i, e);
+      }, 1500);
+    });
+
+    document.getElementById('undoDemoBtn').addEventListener('click', (e) => {
+      spawnConfetti(e.clientX, e.clientY);
+      document.getElementById('simStageLabel').textContent = '⏪ UNDO TRIGGERED (WITHIN 3 MIN)';
+      document.getElementById('simLog').textContent = '⏪ Phew! Queued auto-cancellations cancelled, item returns to Searching, and all backup threads restore to their exact priorState!';
+      setSpeech('Crisis averted! That 3-minute state-preserving Undo window saves you from accidental taps.');
+    });
+
+    // --- RENDER TAB 3: 6 BOSS RULES (FLIP CARDS) ---
+    function renderADRs() {
+      const grid = document.getElementById('adrGrid');
+      grid.innerHTML = ADRS.map(a => {
+        const isFlipped = flipped.has(a.id);
+        const isDone = claimed.has(a.id);
+        return `
+          <button data-adr="${a.id}" class="comic-card comic-card-interactive text-left rounded-2xl p-4 cursor-pointer flex flex-col justify-between min-h-[172px]">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="comic-pill px-2 py-0.5 rounded-md text-xs font-black text-zinc-950 ${a.color}">${a.icon} RULE ${a.num}</span>
+                <span class="text-xs font-extrabold ${isFlipped ? 'text-rose-400' : 'text-emerald-400'}">
+                  ${isFlipped ? '❌ YEETED' : '✅ LOCKED IN'}
+                </span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-slate-50">${a.title}</div>
+              ${!isFlipped
+                ? `<p class="mt-2 text-xs text-soft leading-snug">${a.locked}</p>`
+                : `<ul class="mt-2 space-y-1 text-xs text-soft">
+                    ${a.yeeted.map(y => `<li>🚫 <span class="line-through">${y}</span></li>`).join('')}
+                   </ul>`
+              }
+            </div>
+            <div class="mt-3 pt-2 border-t border-dashed border-[#353e63] flex items-center justify-between text-xs font-bold">
+              <span class="text-soft">${isFlipped ? 'Tap for Locked-In ✅' : 'Tap to see Rejected ❌'}</span>
+              <span class="${isDone ? 'text-emerald-400' : 'text-amber-300'}">${isDone ? '✓ +25 XP' : '+25 XP'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-adr]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = btn.dataset.adr;
+          if (flipped.has(id)) flipped.delete(id);
+          else flipped.add(id);
+          const adr = ADRS.find(a => a.id === id);
+          awardXP(id, `Flipped ${adr.title}! Every one of these 6 rules is enforced live in Repowise.`, e);
+          renderADRs();
+        });
+      });
+    }
+
+    document.getElementById('flipAllBtn').addEventListener('click', (e) => {
+      const shouldFlip = flipped.size < ADRS.length;
+      ADRS.forEach(a => {
+        if (shouldFlip) flipped.add(a.id);
+        else flipped.delete(a.id);
+      });
+      setSpeech(shouldFlip ? 'Flipped all 6 Boss Rules to show every rejected idea!' : 'Back to the 6 Locked-In superpowers!');
+      saveProgress();
+      renderADRs();
+    });
+
+    // --- RENDER TAB 4: QUEST LOG (PHASES) ---
+    function renderPhases() {
+      const grid = document.getElementById('phaseGrid');
+      grid.innerHTML = PHASES.map(p => {
+        const isDone = claimed.has(p.id);
+        return `
+          <div class="comic-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="comic-pill px-2.5 py-0.5 rounded-md text-xs font-black text-zinc-950 ${p.color}">${p.icon} ${p.badge}</span>
+                <button data-phase="${p.id}" class="comic-btn px-2.5 py-0.5 rounded-full text-xs font-black cursor-pointer ${isDone ? 'bg-emerald-300 text-zinc-950' : 'bg-[#252b47] text-amber-300'}">
+                  ${isDone ? '✓ Read (+25)' : 'Got it +25'}
+                </button>
+              </div>
+              <h3 class="text-base font-black text-slate-50">${p.title}</h3>
+              <p class="text-xs font-bold text-soft">🎯 ${p.goal}</p>
+              <ul class="space-y-1.5 pt-1">
+                ${p.tasks.map((t, ti) => {
+                  const key = `${p.id}-${ti}`;
+                  const checked = checkedPhases.has(key);
+                  return `
+                    <li>
+                      <label class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer select-none">
+                        <input type="checkbox" data-task="${key}" ${checked ? 'checked' : ''} class="mt-0.5 accent-emerald-400 cursor-pointer" />
+                        <span class="${checked ? 'line-through text-soft' : ''}">${t}</span>
+                      </label>
+                    </li>
+                  `;
+                }).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-phase]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const p = PHASES.find(x => x.id === btn.dataset.phase);
+          awardXP(p.id, `${p.title} locked in your brain! (+25 XP)`, e);
+          renderPhases();
+        });
+      });
+
+      grid.querySelectorAll('[data-task]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) checkedPhases.add(cb.dataset.task);
+          else checkedPhases.delete(cb.dataset.task);
+          saveProgress();
+          renderPhases();
+        });
+      });
+    }
+
+    // --- TABS & RESET ---
+    const tabColors = { loot: 'bg-amber-300', hunt: 'bg-pink-300', rules: 'bg-sky-300', quests: 'bg-emerald-300' };
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        if (currentTab === 'loot' && target !== 'loot') {
+          tickSkimTimer(); // flush elapsed time before leaving Loot Map
+        }
+        currentTab = target;
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`panel-${target}`).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const isAct = b.dataset.tab === target;
+          b.className = `tab-btn comic-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black cursor-pointer ${isAct ? tabColors[target] + ' text-zinc-950' : 'bg-[#1e233b] text-slate-100 border-[#475280]'}`;
+        });
+        const lines = {
+          loot: 'Tap any Treasure Chest to inspect your 4 Magpie project docs without reading 500 lines!',
+          hunt: 'Hit ▶ Run Demo Hunt! to watch a free ThinkPad LCD zip through all 6 stages.',
+          rules: 'Tap any Boss Rule card to flip between what we LOCKED IN and what got YEETED!',
+          quests: 'Here is your Phase 0 → Phase 3 roadmap. Phase 0 Spikes are up next!'
+        };
+        setSpeech(lines[target]);
+        ensureSkimLoop();
+      });
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      claimed.clear();
+      flipped.clear();
+      checkedPhases.clear();
+      Object.keys(chestElapsedMs).forEach(k => delete chestElapsedMs[k]);
+      activeSkimChestId = null;
+      stopSkimLoop();
+      clearInterval(simTimer);
+      activeSimStep = -1;
+      document.getElementById('undoDemoBtn').classList.add('hidden');
+      document.getElementById('simStageLabel').textContent = 'READY TO HUNT';
+      document.getElementById('simLog').textContent = 'Hit ▶ Run Demo Hunt! (or tap any step card above) to see the exact pipeline from docs/requirements_spec.md in action!';
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      setSpeech('Fresh nest! Tap chests, flip cards, and run the demo hunt to level up again!');
+      renderChests();
+      renderChestDetail();
+      renderHuntSteps();
+      renderADRs();
+      renderPhases();
+      updateHUD();
+    });
+
+    // --- INIT ---
+    loadProgress();
+    renderChests();
+    renderChestDetail();
+    renderHuntSteps();
+    renderADRs();
+    renderPhases();
+    updateHUD();
+  </script>
+</body>
+</html>
