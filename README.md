@@ -8,6 +8,12 @@ Personal, £0/month London/UK free-item discovery and AI pickup coordinator buil
 - **Capability-Gated Outreach:** Automatically claims/replies where a connector supports programmatic messaging, and falls back cleanly to instant push alerts + pre-drafted messages + 1-tap deep-links for read-only discovery platforms.
 - **Zero-Cost Topology:** Local-primary (Core Engine, sole-source SQLite WAL, Connectors, pluggable AI adapters) + Cloudflare Free Tier edge (PWA Web UI on Cloudflare Pages, remote access via Cloudflare Tunnel + Cloudflare Access with `POST /api/actions` Bearer HMAC bypass, `ntfy` push alerts).
 
+## Development & Testing
+Always run tests via `npm test` (not `node --test` directly) so the `pretest` hook runs `tsc -b` and tests always execute against current compiled source:
+```bash
+npm run build && npm run typecheck && npm run lint && npm test
+```
+
 ## Documentation
 - [Magpie Quest Map (Interactive Visual Guide)](docs/magpie_quest_map.html) — Open in a browser for a gamified, ADHD-friendly overview of the docs, 6-step hunt loop, ADRs, and phases (with per-card skim timers and `localStorage` progress).
 - [Requirements & Modular Architecture Specification](docs/requirements_spec.md)

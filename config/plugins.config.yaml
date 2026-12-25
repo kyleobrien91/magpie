@@ -1,0 +1,149 @@
+# Magpie Canonical Plugin & Routing Configuration
+# Phase 0 spike verdicts reflected below (see docs/phase0_spike_report.md)
+
+version: 1
+
+core:
+  timezone: Europe/London
+  dryRun: true
+  undoGraceWindowSeconds: 180
+  purgeRetentionDays: 30
+  borderlineTravelMarginPercent: 25
+  unknownLocationDailyCapPhase1: 20
+  unknownLocationQuotaSharePercent: 20
+  confidenceThresholds:
+    minAutoClaimConfidence: 0.75
+    minUncertainConfidence: 0.45
+  timeouts:
+    pendingLeadExpiryHours: 48
+    noReplyFellThroughHours: 72
+    escalatedExpiryHours: 72
+    coordinatingStaleWarningHours: 48
+    coordinatingInactivityHours: 96
+    postPickupReminderHours: 2
+    postPickupAutoCloseHours: 24
+  quota:
+    hardCapRatio: 0.85
+
+ai:
+  routing:
+    intake:
+      - opencode-nemotron
+      - gemini-free-http
+      - mock-ai
+    stage2_match_vision:
+      # No silent vision degradation: only supportsVision: true providers eligible
+      - gemini-free-http
+      - mock-ai
+    stage2_match_text:
+      - opencode-nemotron
+      - gemini-free-http
+      - mock-ai
+    outreach:
+      - opencode-nemotron
+      - gemini-free-http
+      - mock-ai
+  providers:
+    gemini-free-http:
+      enabled: false
+      plugin: "@magpie/ai-free-http"
+      model: gemini-flash-lite-latest
+      supportsVision: true
+      supportsNativeJsonSchema: true
+      dailyQuotaLimit: 1000
+      requestsPerMinuteLimit: 15
+    opencode-nemotron:
+      enabled: false
+      plugin: "@magpie/ai-opencode"
+      model: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
+      # Solo vision hit Nvidia 503 during Phase 0 spike; text/JSON conditional GO
+      supportsVision: false
+      supportsNativeJsonSchema: false
+      dailyQuotaLimit: 500
+      requestsPerMinuteLimit: 10
+    mock-ai:
+      enabled: true
+      plugin: "@magpie/ai-mock"
+      model: mock-local-v1
+      supportsVision: true
+      supportsNativeJsonSchema: true
+      dailyQuotaLimit: 10000
+      requestsPerMinuteLimit: 600
+
+notifications:
+  default: ntfy
+  providers:
+    ntfy:
+      enabled: false
+      mode: public-redacted
+      quietHours:
+        enabled: true
+        startHHMM: "23:00"
+        endHHMM: "07:00"
+        tz: Europe/London
+        bypassForUrgentPickup: true
+        bypassForTimeCriticalClaims: true
+
+availability:
+  default: weekly-rules
+  providers:
+    weekly-rules:
+      enabled: false
+      handoffBufferMinutes: 15
+      londonBoundingBox:
+        minLat: 51.28
+        maxLat: 51.70
+        minLon: -0.51
+        maxLon: 0.34
+
+connectors:
+  mock-messaging:
+    enabled: true
+    plugin: "@magpie/connector-mock"
+    dryRun: false
+    supportsMessaging: true
+    messagingTransport: api
+    rateLimitPolicy:
+      maxRequestsPerWindow: 60
+      windowSeconds: 60
+      minPollIntervalSeconds: 5
+  mock-readonly:
+    enabled: true
+    plugin: "@magpie/connector-mock"
+    dryRun: false
+    supportsMessaging: false
+    messagingTransport: none
+    rateLimitPolicy:
+      maxRequestsPerWindow: 60
+      windowSeconds: 60
+      minPollIntervalSeconds: 5
+  trash-nothing:
+    enabled: false
+    plugin: "@magpie/connector-trash-nothing"
+    dryRun: true
+    supportsMessaging: false
+    messagingTransport: none
+    rateLimitPolicy:
+      maxRequestsPerWindow: 30
+      windowSeconds: 60
+      minPollIntervalSeconds: 120
+  gumtree:
+    enabled: false
+    plugin: "@magpie/connector-gumtree"
+    dryRun: true
+    supportsMessaging: false
+    messagingTransport: none
+    rateLimitPolicy:
+      maxRequestsPerWindow: 15
+      windowSeconds: 60
+      minPollIntervalSeconds: 300
+  craigslist:
+    enabled: false
+    plugin: "@magpie/connector-craigslist"
+    dryRun: true
+    supportsMessaging: true
+    messagingTransport: email-relay
+    rateLimitPolicy:
+      maxRequestsPerWindow: 10
+      windowSeconds: 60
+      minPollIntervalSeconds: 300

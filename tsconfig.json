@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/core" },
+    { "path": "plugins/connectors/mock" },
+    { "path": "plugins/ai/mock" }
+  ]
+}

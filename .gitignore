@@ -2,13 +2,13 @@
 node_modules/
 .pnpm-store/
 
-# Build outputs
+# Build output
 dist/
 build/
 .turbo/
 *.tsbuildinfo
 
-# Environment & Secrets
+# Environment & secrets
 .env
 .env.*
 !.env.example
@@ -16,17 +16,21 @@ build/
 *.key
 secrets/
 
-# Local data & SQLite
-data/
+# Local SQLite databases & backups
 *.db
-*.db-shm
 *.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+data/
+backups/
 
-# Logs & OS
+# Logs, test & coverage
 logs/
 *.log
+coverage/
+
+# OS / editor
 .DS_Store
 Thumbs.db
 
