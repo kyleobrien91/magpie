@@ -199,7 +199,7 @@ export const UserProfileSchema = z.object({
       endHHMM: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('07:00'),
       tz: z.literal('Europe/London').default('Europe/London'),
     })
-    .default({}),
+    .prefault({}),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 
@@ -264,7 +264,7 @@ export const PluginsConfigSchema = z.object({
     borderlineTravelMarginPercent: z.number().nonnegative().default(25),
     unknownLocationDailyCapPhase1: z.number().int().nonnegative().default(20),
     unknownLocationQuotaSharePercent: z.number().min(0).max(100).default(20),
-    confidenceThresholds: ConfidenceThresholdsSchema.default({}),
+    confidenceThresholds: ConfidenceThresholdsSchema.prefault({}),
     timeouts: z
       .object({
         pendingLeadExpiryHours: z.number().positive().default(48),
@@ -275,12 +275,12 @@ export const PluginsConfigSchema = z.object({
         postPickupReminderHours: z.number().positive().default(2),
         postPickupAutoCloseHours: z.number().positive().default(24),
       })
-      .default({}),
+      .prefault({}),
     quota: z
       .object({
         hardCapRatio: z.number().min(0.1).max(1).default(0.85),
       })
-      .default({}),
+      .prefault({}),
   }),
   ai: z.object({
     routing: z.object({

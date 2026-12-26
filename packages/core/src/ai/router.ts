@@ -40,7 +40,7 @@ export class AIProviderRouter {
   async completeText<T = string>(
     taskClass: Exclude<AITaskClass, 'stage2_match_vision'>,
     prompt: string,
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>> {
     const chain = this.routing[taskClass] ?? [];
     const errors: string[] = [];
@@ -84,7 +84,7 @@ export class AIProviderRouter {
   async analyzeMultimodal<T>(
     prompt: string,
     imageInputs: ImageInput[],
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>> {
     const chain = this.routing.stage2_match_vision ?? [];
     const errors: string[] = [];
@@ -135,7 +135,7 @@ export class AIProviderRouter {
     originalPrompt: string,
     call: () => Promise<AICompletionResult<T>>,
     repairCall: (repairPrompt: string) => Promise<AICompletionResult<T>>,
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>> {
     try {
       return await call();

@@ -134,12 +134,12 @@ export interface IAIProvider {
   readonly capabilities: AIProviderCapabilities;
   completeText<T = string>(
     prompt: string,
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>>;
   analyzeMultimodal<T = Stage2Verdict>(
     prompt: string,
     imageInputs: ImageInput[],
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>>;
 }
 

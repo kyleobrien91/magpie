@@ -41,7 +41,7 @@ export class MockAIProvider implements IAIProvider {
 
   async completeText<T = string>(
     prompt: string,
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>> {
     this.textCallCount += 1;
     const rawValue = this.textHandler
@@ -69,7 +69,7 @@ export class MockAIProvider implements IAIProvider {
   async analyzeMultimodal<T = Stage2Verdict>(
     prompt: string,
     imageInputs: ImageInput[],
-    schema?: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema?: z.ZodType<T>,
   ): Promise<AICompletionResult<T>> {
     this.visionCallCount += 1;
     if (!this.capabilities.supportsVision) {
