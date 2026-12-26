@@ -34,5 +34,6 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Repowise local index (rebuildable cache)
+# Local code indexes (rebuildable caches)
 .repowise/
+.codegraph/

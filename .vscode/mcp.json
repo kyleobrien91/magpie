@@ -10,6 +10,15 @@
         "stdio"
       ],
       "description": "repowise: this repo's dependency graph, git history and recorded decisions, so your agent reads less and answers from evidence"
+    },
+    "codegraph": {
+      "type": "stdio",
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp"
+      ],
+      "description": "codegraph: symbol graph, callers/callees, and impact analysis for this repo"
     }
   }
 }
