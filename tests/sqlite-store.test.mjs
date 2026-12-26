@@ -117,6 +117,48 @@ describe('SqliteStorageProvider schema migration', () => {
       store.close();
     }
   });
+
+  it('should add and backfill posted_at column on an older listings table', () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'legacy-listings.db');
+    const legacyDb = new DatabaseSync(dbPath);
+    legacyDb.exec(`
+      CREATE TABLE listings (
+        id TEXT PRIMARY KEY,
+        platform TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        duplicate_of_listing_id TEXT,
+        perceptual_hash TEXT,
+        normalized_signature TEXT,
+        photos_json TEXT NOT NULL,
+        data_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(platform, external_id)
+      );
+    `);
+    const older = makeListing('legacy-older', { postedAt: '2026-12-25T08:00:00.000Z' });
+    const newer = makeListing('legacy-newer', { postedAt: '2026-12-25T12:00:00.000Z' });
+    const insert = legacyDb.prepare(
+      `INSERT INTO listings (id, platform, external_id, status, photos_json, data_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const l of [older, newer]) {
+      insert.run(l.id, l.platform, l.externalId, l.status, '[]', JSON.stringify(l), l.createdAt, l.updatedAt);
+    }
+    legacyDb.close();
+
+    const store = new SqliteStorageProvider(dbPath);
+    try {
+      assert.deepEqual(
+        store.listings.list().map((l) => l.id),
+        ['legacy-newer', 'legacy-older'],
+      );
+    } finally {
+      store.close();
+    }
+  });
 });
 
 describe('SqliteStorageProvider wantedItems', () => {
@@ -176,6 +218,13 @@ describe('SqliteStorageProvider listings', () => {
       assert.deepEqual(
         store.listings.list().map((l) => l.id),
         ['newer', 'older'],
+      );
+
+      // Updating an existing listing's postedAt updates the persisted sort column
+      store.listings.upsertByExternalId(makeListing('older', { postedAt: '2026-12-25T13:00:00.000Z' }));
+      assert.deepEqual(
+        store.listings.list().map((l) => l.id),
+        ['older', 'newer'],
       );
     } finally {
       store.close();

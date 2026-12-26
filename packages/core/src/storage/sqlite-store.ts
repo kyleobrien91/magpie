@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS listings (
   normalized_signature TEXT,
   photos_json TEXT NOT NULL,
   data_json TEXT NOT NULL,
+  posted_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE(platform, external_id)
@@ -146,6 +147,16 @@ export class SqliteStorageProvider implements IStorageProvider {
     const cols = this.db.prepare(`PRAGMA table_info(wanted_items)`).all() as Array<{ name: string }>;
     if (!cols.some((c) => c.name === 'version')) {
       this.db.exec(`ALTER TABLE wanted_items ADD COLUMN version INTEGER NOT NULL DEFAULT 0`);
+    }
+    // Ensure older dev DBs gain listings.posted_at and backfill from data_json
+    const listingCols = this.db.prepare(`PRAGMA table_info(listings)`).all() as Array<{
+      name: string;
+    }>;
+    if (!listingCols.some((c) => c.name === 'posted_at')) {
+      this.db.exec(`ALTER TABLE listings ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''`);
+      this.db.exec(
+        `UPDATE listings SET posted_at = COALESCE(json_extract(data_json, '$.postedAt'), created_at) WHERE posted_at = ''`,
+      );
     }
   }
 
@@ -298,7 +309,7 @@ export class SqliteStorageProvider implements IStorageProvider {
           .prepare(
             `UPDATE listings
              SET status = ?, duplicate_of_listing_id = ?, perceptual_hash = ?, normalized_signature = ?,
-                 photos_json = ?, data_json = ?, updated_at = ?
+                 photos_json = ?, data_json = ?, posted_at = ?, updated_at = ?
              WHERE id = ?`,
           )
           .run(
@@ -308,6 +319,7 @@ export class SqliteStorageProvider implements IStorageProvider {
             merged.normalizedSignature ?? null,
             JSON.stringify(merged.photos),
             JSON.stringify(merged),
+            merged.postedAt,
             merged.updatedAt,
             merged.id,
           );
@@ -318,8 +330,8 @@ export class SqliteStorageProvider implements IStorageProvider {
         .prepare(
           `INSERT INTO listings (
             id, platform, external_id, status, duplicate_of_listing_id, perceptual_hash,
-            normalized_signature, photos_json, data_json, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            normalized_signature, photos_json, data_json, posted_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           listing.id,
@@ -331,6 +343,7 @@ export class SqliteStorageProvider implements IStorageProvider {
           listing.normalizedSignature ?? null,
           JSON.stringify(listing.photos),
           JSON.stringify(listing),
+          listing.postedAt,
           listing.createdAt,
           listing.updatedAt,
         );
