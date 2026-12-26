@@ -1,53 +1,26 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateStage1 } from '../packages/core/dist/index.js';
+import { makeListing as makeSharedListing, makeWantedItem } from './helpers/fixtures.mjs';
 
 function makeItem(overrides = {}) {
-  return {
-    id: 'item-1',
-    rawPrompt: 'ThinkPad T480 LCD',
-    title: 'ThinkPad T480 LCD',
-    category: 'Electronics',
-    inclusionKeywords: ['thinkpad t480'],
-    strongKeywords: ['t480'],
+  return makeWantedItem({
     donorDeviceSuggestions: [
       { name: 'ThinkPad T470', approved: false },
       { name: 'Dell Latitude', partNumber: 'N140HCE-EN1', approved: true },
     ],
     exclusionKeywords: ['cracked'],
     conditionRules: 'No cracks',
-    quantityNeeded: 1,
-    quantityCollected: 0,
-    haulageRequirement: 'fits_in_backpack',
-    autonomyMode: 'Semi-Auto',
-    status: 'Searching',
-    createdAt: '2026-12-25T00:00:00.000Z',
-    updatedAt: '2026-12-25T00:00:00.000Z',
     ...overrides,
-  };
+  });
 }
 
 function makeListing(overrides = {}) {
-  return {
-    id: 'listing-1',
-    platform: 'mock',
+  return makeSharedListing('listing-1', {
     externalId: 'ext-1',
-    url: 'https://example.org/ext-1',
-    title: 'Free ThinkPad T480 laptop',
-    description: 'Working screen in Hackney E8',
-    price: 0,
-    isFree: true,
-    photos: [],
-    approximateLocation: 'E8',
-    locationPrecision: 'outcode',
     estimatedTravelMinutes: 20,
-    travelBorderline: false,
-    postedAt: '2026-12-25T00:00:00.000Z',
-    status: 'available',
-    createdAt: '2026-12-25T00:00:00.000Z',
-    updatedAt: '2026-12-25T00:00:00.000Z',
     ...overrides,
-  };
+  });
 }
 
 const defaultOptions = {

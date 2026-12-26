@@ -131,6 +131,62 @@ function parseJson<T>(raw: string): T {
   return JSON.parse(raw) as T;
 }
 
+interface LeadTransitionOptions {
+  expectedState?: LeadState;
+  expectedVersion?: number;
+  capturePriorState?: boolean;
+  patch?: Partial<Lead>;
+}
+
+function assertLeadTransitionPreconditions(
+  existing: Lead | undefined,
+  id: string,
+  options?: LeadTransitionOptions,
+): asserts existing is Lead {
+  if (!existing) {
+    throw new Error(`Lead not found: ${id}`);
+  }
+  if (options?.expectedState && existing.state !== options.expectedState) {
+    throw new ConflictError(
+      `Lead ${id} state mismatch: expected ${options.expectedState}, got ${existing.state}`,
+    );
+  }
+  if (options?.expectedVersion !== undefined && existing.version !== options.expectedVersion) {
+    throw new ConflictError(
+      `Lead ${id} version mismatch: expected ${options.expectedVersion}, got ${existing.version}`,
+    );
+  }
+}
+
+function resolveNextPriorState(
+  existing: Lead,
+  options?: LeadTransitionOptions,
+): LeadState | undefined {
+  if (options?.capturePriorState) {
+    return existing.state;
+  }
+  if (options?.patch && 'priorState' in options.patch) {
+    return options.patch.priorState;
+  }
+  return existing.priorState;
+}
+
+function buildNextLeadState(
+  existing: Lead,
+  toState: LeadState,
+  options?: LeadTransitionOptions,
+): Lead {
+  return {
+    ...existing,
+    ...options?.patch,
+    id: existing.id,
+    state: toState,
+    priorState: resolveNextPriorState(existing, options),
+    version: existing.version + 1,
+    updatedAt: options?.patch?.updatedAt ?? new Date().toISOString(),
+  };
+}
+
 export class SqliteStorageProvider implements IStorageProvider {
   private readonly db: DatabaseSync;
 
@@ -481,47 +537,13 @@ export class SqliteStorageProvider implements IStorageProvider {
     transitionState: (
       id: string,
       toState: LeadState,
-      options?: {
-        expectedState?: LeadState;
-        expectedVersion?: number;
-        capturePriorState?: boolean;
-        patch?: Partial<Lead>;
-      },
+      options?: LeadTransitionOptions,
     ): Lead => {
       const existing = this.leads.getById(id);
-      if (!existing) {
-        throw new Error(`Lead not found: ${id}`);
-      }
-      if (options?.expectedState && existing.state !== options.expectedState) {
-        throw new ConflictError(
-          `Lead ${id} state mismatch: expected ${options.expectedState}, got ${existing.state}`,
-        );
-      }
-      if (
-        options?.expectedVersion !== undefined &&
-        existing.version !== options.expectedVersion
-      ) {
-        throw new ConflictError(
-          `Lead ${id} version mismatch: expected ${options.expectedVersion}, got ${existing.version}`,
-        );
-      }
-
+      assertLeadTransitionPreconditions(existing, id, options);
       assertValidLeadTransition(existing.state, toState);
 
-      const next: Lead = {
-        ...existing,
-        ...options?.patch,
-        id: existing.id,
-        state: toState,
-        priorState: options?.capturePriorState
-          ? existing.state
-          : options?.patch && 'priorState' in options.patch
-            ? options.patch.priorState
-            : existing.priorState,
-        version: existing.version + 1,
-        updatedAt: options?.patch?.updatedAt ?? new Date().toISOString(),
-      };
-
+      const next = buildNextLeadState(existing, toState, options);
       const result = this.db
         .prepare(
           `UPDATE leads

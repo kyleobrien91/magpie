@@ -2,12 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Stage2VerdictSchema } from '../packages/contracts/dist/index.js';
 import {
-  AIProviderRouter,
   AIQueuePausedError,
   QuotaGovernor,
   SqliteStorageProvider,
 } from '../packages/core/dist/index.js';
 import { MockAIProvider } from '../plugins/ai/mock/dist/index.js';
+import { makeMockRouter } from './helpers/fixtures.mjs';
 
 describe('AIProviderRouter fallback and error paths', () => {
   it('should skip JSON-repair retry and fall back to next provider on non-JSON errors', async () => {
@@ -29,19 +29,7 @@ describe('AIProviderRouter fallback and error paths', () => {
           reasoning: 'Handled by fallback',
         }),
       });
-      const router = new AIProviderRouter({
-        providers: new Map([
-          ['primary', primary],
-          ['fallback', fallback],
-        ]),
-        routing: {
-          intake: ['primary', 'fallback'],
-          stage2_match_vision: ['primary', 'fallback'],
-          stage2_match_text: ['primary', 'fallback'],
-          outreach: ['primary', 'fallback'],
-        },
-        quotaGovernor: new QuotaGovernor(store, 0.85),
-      });
+      const router = makeMockRouter(store, [primary, fallback]);
 
       const res = await router.completeText('stage2_match_text', 'Check item', Stage2VerdictSchema);
       assert.equal(res.providerId, 'fallback');
@@ -62,14 +50,7 @@ describe('AIProviderRouter fallback and error paths', () => {
       gov.record('vision-capped', 100);
 
       let pausedEvent;
-      const router = new AIProviderRouter({
-        providers: new Map([['vision-capped', vision]]),
-        routing: {
-          intake: ['vision-capped'],
-          stage2_match_vision: ['vision-capped'],
-          stage2_match_text: ['vision-capped'],
-          outreach: ['vision-capped'],
-        },
+      const router = makeMockRouter(store, [vision], {
         quotaGovernor: gov,
         onQueuePaused: (taskClass, reason) => {
           pausedEvent = { taskClass, reason };
@@ -112,18 +93,13 @@ describe('AIProviderRouter fallback and error paths', () => {
           reasoning: 'Second vision provider succeeded',
         }),
       });
-      const router = new AIProviderRouter({
-        providers: new Map([
-          ['v1', v1],
-          ['v2', v2],
-        ]),
+      const router = makeMockRouter(store, [v1, v2], {
         routing: {
           intake: ['v1'],
           stage2_match_vision: ['v1', 'v2'],
           stage2_match_text: ['v1'],
           outreach: ['v1'],
         },
-        quotaGovernor: new QuotaGovernor(store, 0.85),
       });
 
       const res = await router.analyzeMultimodal(

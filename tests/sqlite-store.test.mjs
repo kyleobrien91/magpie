@@ -6,6 +6,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ConflictError } from '../packages/contracts/dist/index.js';
 import { SqliteStorageProvider } from '../packages/core/dist/index.js';
+import {
+  makeLead,
+  makeListing,
+  makeWantedItem,
+} from './helpers/fixtures.mjs';
 
 const tempDirs = [];
 afterEach(() => {
@@ -21,67 +26,13 @@ function makeTempDir() {
 }
 
 function makeItem(id = 'item-1', overrides = {}) {
-  const now = '2026-12-25T10:00:00.000Z';
-  return {
+  return makeWantedItem({
     id,
     rawPrompt: 'ThinkPad T480',
-    title: 'ThinkPad T480 LCD',
-    category: 'Electronics',
     inclusionKeywords: ['t480'],
-    strongKeywords: ['t480'],
-    donorDeviceSuggestions: [],
-    exclusionKeywords: [],
-    conditionRules: '',
     quantityNeeded: 2,
-    quantityCollected: 0,
-    haulageRequirement: 'fits_in_backpack',
-    autonomyMode: 'Semi-Auto',
-    status: 'Searching',
-    createdAt: now,
-    updatedAt: now,
     ...overrides,
-  };
-}
-
-function makeListing(id = 'listing-1', overrides = {}) {
-  const now = '2026-12-25T10:00:00.000Z';
-  return {
-    id,
-    platform: 'mock',
-    externalId: `ext-${id}`,
-    url: `https://example.org/${id}`,
-    title: `Free T480 ${id}`,
-    description: 'Hackney E8',
-    price: 0,
-    isFree: true,
-    photos: [],
-    approximateLocation: 'E8',
-    locationPrecision: 'outcode',
-    postedAt: now,
-    status: 'available',
-    travelBorderline: false,
-    createdAt: now,
-    updatedAt: now,
-    ...overrides,
-  };
-}
-
-function makeLead(id = 'lead-1', wantedItemId = 'item-1', listingId = 'listing-1', overrides = {}) {
-  const now = '2026-12-25T10:00:00.000Z';
-  return {
-    id,
-    wantedItemId,
-    listingId,
-    platform: 'mock',
-    state: 'Detected',
-    isManual: false,
-    aiPaused: false,
-    draftVersion: 0,
-    version: 0,
-    createdAt: now,
-    updatedAt: now,
-    ...overrides,
-  };
+  });
 }
 
 describe('SqliteStorageProvider schema migration', () => {

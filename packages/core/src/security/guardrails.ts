@@ -57,25 +57,52 @@ export function wrapUntrustedData(label: string, content: string): string {
   return `<untrusted_data source="${label}">\n${sanitized}\n</untrusted_data>`;
 }
 
+const STATIC_OUTGOING_RULES: ReadonlyArray<{
+  code: GuardrailViolation['code'];
+  patterns: readonly RegExp[];
+}> = [
+  { code: 'FULL_UK_POSTCODE', patterns: [FULL_UK_POSTCODE_RE] },
+  { code: 'STREET_ADDRESS', patterns: [STREET_ADDRESS_RE] },
+  { code: 'EMAIL_ADDRESS', patterns: [EMAIL_RE] },
+  { code: 'BANK_OR_PAYMENT_DETAIL', patterns: [SORT_CODE_RE, BANK_DETAIL_RE] },
+  { code: 'VERIFICATION_CODE', patterns: [VERIFICATION_CODE_RE] },
+];
+
+function matchFirstPattern(text: string, patterns: readonly RegExp[]): string | undefined {
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (match) return match[0];
+  }
+  return undefined;
+}
+
+function findBlockedSurnameViolations(
+  text: string,
+  blockedSurnames: readonly string[],
+): GuardrailViolation[] {
+  const violations: GuardrailViolation[] = [];
+  for (const surname of blockedSurnames) {
+    const trimmed = surname.trim();
+    if (trimmed.length < 2) continue;
+    const match = new RegExp(`\\b${escapeRegExp(trimmed)}\\b`, 'i').exec(text);
+    if (match) {
+      violations.push({ code: 'SURNAME_OR_SENSITIVE', match: match[0] });
+    }
+  }
+  return violations;
+}
+
 export function validateOutgoingMessage(
   text: string,
   options?: OutgoingPolicyOptions,
 ): OutgoingPolicyResult {
   const violations: GuardrailViolation[] = [];
 
-  const postcodeMatch = FULL_UK_POSTCODE_RE.exec(text);
-  if (postcodeMatch) {
-    violations.push({ code: 'FULL_UK_POSTCODE', match: postcodeMatch[0] });
-  }
-
-  const streetMatch = STREET_ADDRESS_RE.exec(text);
-  if (streetMatch) {
-    violations.push({ code: 'STREET_ADDRESS', match: streetMatch[0] });
-  }
-
-  const emailMatch = EMAIL_RE.exec(text);
-  if (emailMatch) {
-    violations.push({ code: 'EMAIL_ADDRESS', match: emailMatch[0] });
+  for (const rule of STATIC_OUTGOING_RULES) {
+    const match = matchFirstPattern(text, rule.patterns);
+    if (match) {
+      violations.push({ code: rule.code, match });
+    }
   }
 
   if (!options?.allowPhoneNumber) {
@@ -85,30 +112,8 @@ export function validateOutgoingMessage(
     }
   }
 
-  const sortCodeMatch = SORT_CODE_RE.exec(text);
-  if (sortCodeMatch) {
-    violations.push({ code: 'BANK_OR_PAYMENT_DETAIL', match: sortCodeMatch[0] });
-  } else {
-    const bankMatch = BANK_DETAIL_RE.exec(text);
-    if (bankMatch) {
-      violations.push({ code: 'BANK_OR_PAYMENT_DETAIL', match: bankMatch[0] });
-    }
-  }
-
-  const codeMatch = VERIFICATION_CODE_RE.exec(text);
-  if (codeMatch) {
-    violations.push({ code: 'VERIFICATION_CODE', match: codeMatch[0] });
-  }
-
-  for (const surname of options?.blockedSurnames ?? []) {
-    const trimmed = surname.trim();
-    if (trimmed.length >= 2) {
-      const re = new RegExp(`\\b${escapeRegExp(trimmed)}\\b`, 'i');
-      const m = re.exec(text);
-      if (m) {
-        violations.push({ code: 'SURNAME_OR_SENSITIVE', match: m[0] });
-      }
-    }
+  if (options?.blockedSurnames?.length) {
+    violations.push(...findBlockedSurnameViolations(text, options.blockedSurnames));
   }
 
   return {

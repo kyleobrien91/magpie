@@ -1,88 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import { ConflictError } from '../packages/contracts/dist/index.js';
-import {
-  AIProviderRouter,
-  loadPluginsConfig,
-  MagpieOrchestrator,
-  QuotaGovernor,
-  SqliteStorageProvider,
-} from '../packages/core/dist/index.js';
-import { MockAIProvider } from '../plugins/ai/mock/dist/index.js';
+import { MagpieOrchestrator, SqliteStorageProvider } from '../packages/core/dist/index.js';
 import { MockPlatformConnector } from '../plugins/connectors/mock/dist/index.js';
-
-function makeBaseConfig(overrides = {}) {
-  const baseCfg = loadPluginsConfig(resolve('config/plugins.config.yaml'));
-  return {
-    ...baseCfg,
-    core: {
-      ...baseCfg.core,
-      dryRun: false,
-      undoGraceWindowSeconds: 180,
-      ...(overrides.core ?? {}),
-    },
-    connectors: {
-      ...baseCfg.connectors,
-      ...(overrides.connectors ?? {}),
-    },
-  };
-}
-
-function makeProfile(overrides = {}) {
-  return {
-    id: 'user-1',
-    firstName: 'Alex',
-    originOutcode: 'E8',
-    defaultMaxTravelMinutes: 40,
-    defaultTransportMode: 'Bus/Tube/Overground',
-    defaultAutonomyMode: 'Semi-Auto',
-    weeklyWindows: [],
-    quietHours: { enabled: true, startHHMM: '23:00', endHHMM: '07:00', tz: 'Europe/London' },
-    ...overrides,
-  };
-}
-
-function makeFixtureListing(externalId, overrides = {}) {
-  return {
-    externalId,
-    url: `https://example.org/${externalId}`,
-    title: 'Free ThinkPad T480 laptop',
-    description: 'Clean display. Hackney E8.',
-    price: 0,
-    isFree: true,
-    photos: [],
-    approximateLocation: 'E8',
-    locationPrecision: 'outcode',
-    postedAt: '2026-12-25T10:00:00.000Z',
-    status: 'available',
-    ...overrides,
-  };
-}
-
-function makeRouter(storage, textHandler) {
-  const ai = new MockAIProvider({
-    id: 'mock-ai',
-    capabilities: { supportsVision: true },
-    textHandler:
-      textHandler ??
-      (() => ({
-        verdict: 'MATCH_HIGH',
-        confidence: 0.9,
-        reasoning: 'Strong match',
-      })),
-  });
-  return new AIProviderRouter({
-    providers: new Map([[ai.id, ai]]),
-    routing: {
-      intake: ['mock-ai'],
-      stage2_match_vision: ['mock-ai'],
-      stage2_match_text: ['mock-ai'],
-      outreach: ['mock-ai'],
-    },
-    quotaGovernor: new QuotaGovernor(storage, 0.85),
-  });
-}
+import {
+  makeBaseConfig,
+  makeMockRouter as makeRouter,
+  makeRawListing as makeFixtureListing,
+  makeUserProfile as makeProfile,
+} from './helpers/fixtures.mjs';
 
 describe('MagpieOrchestrator scanItem edge paths', () => {
   it('should return an empty summary when scanning a non-Searching item', async () => {

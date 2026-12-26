@@ -91,22 +91,43 @@ export class ActionTokenService {
     },
   ): ActionTokenVerificationResult {
     const nowMs = options?.nowMs ?? Date.now();
-    const parts = token.split('.');
-    if (parts.length !== 2) {
-      throw new ActionTokenError('Malformed action token', 401);
-    }
-    const [encodedPayload, providedSig] = parts;
-    if (!encodedPayload || !providedSig) {
-      throw new ActionTokenError('Malformed action token', 401);
+    const { encodedPayload, providedSig } = this.parseSignedToken(token);
+    this.assertValidSignature(encodedPayload, providedSig);
+
+    const payload = this.decodeAndValidatePayload(encodedPayload, nowMs);
+    this.assertDraftNotSuperseded(payload, options);
+
+    const consumed = this.storage.actionTokens.consumeAtomic(
+      this.hashToken(token),
+      new Date(nowMs).toISOString(),
+    );
+    if (!consumed) {
+      throw new ActionTokenError('Action token already used or expired', 401);
     }
 
+    return { payload: consumed };
+  }
+
+  private parseSignedToken(token: string): { encodedPayload: string; providedSig: string } {
+    const parts = token.split('.');
+    const encodedPayload = parts[0];
+    const providedSig = parts[1];
+    if (parts.length !== 2 || !encodedPayload || !providedSig) {
+      throw new ActionTokenError('Malformed action token', 401);
+    }
+    return { encodedPayload, providedSig };
+  }
+
+  private assertValidSignature(encodedPayload: string, providedSig: string): void {
     const expectedSig = this.sign(encodedPayload);
     const providedBuf = Buffer.from(providedSig, 'utf8');
     const expectedBuf = Buffer.from(expectedSig, 'utf8');
     if (providedBuf.length !== expectedBuf.length || !timingSafeEqual(providedBuf, expectedBuf)) {
       throw new ActionTokenError('Invalid action token signature', 401);
     }
+  }
 
+  private decodeAndValidatePayload(encodedPayload: string, nowMs: number): ActionTokenPayload {
     let parsedRaw: unknown;
     try {
       parsedRaw = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
@@ -118,34 +139,29 @@ export class ActionTokenService {
     if (!parsed.success) {
       throw new ActionTokenError('Invalid action token payload schema', 401);
     }
-    const payload = parsed.data;
-
-    if (payload.expiresAt * 1000 <= nowMs) {
+    if (parsed.data.expiresAt * 1000 <= nowMs) {
       throw new ActionTokenError('Action token expired', 401);
     }
+    return parsed.data;
+  }
 
-    if (payload.action === 'approve_draft') {
-      if (
-        (options?.currentDraftId !== undefined && options.currentDraftId !== payload.draftId) ||
-        (options?.currentDraftVersion !== undefined &&
-          options.currentDraftVersion !== payload.draftVersion)
-      ) {
-        throw new ConflictError(
-          `Draft has been superseded (token version ${payload.draftVersion}, current ${options?.currentDraftVersion ?? 'unknown'})`,
-        );
-      }
+  private assertDraftNotSuperseded(
+    payload: ActionTokenPayload,
+    options?: { currentDraftId?: string; currentDraftVersion?: number },
+  ): void {
+    if (payload.action !== 'approve_draft') {
+      return;
     }
-
-    const tokenHash = this.hashToken(token);
-    const consumed = this.storage.actionTokens.consumeAtomic(
-      tokenHash,
-      new Date(nowMs).toISOString(),
-    );
-    if (!consumed) {
-      throw new ActionTokenError('Action token already used or expired', 401);
+    const idChanged =
+      options?.currentDraftId !== undefined && options.currentDraftId !== payload.draftId;
+    const versionChanged =
+      options?.currentDraftVersion !== undefined &&
+      options.currentDraftVersion !== payload.draftVersion;
+    if (idChanged || versionChanged) {
+      throw new ConflictError(
+        `Draft has been superseded (token version ${payload.draftVersion}, current ${options?.currentDraftVersion ?? 'unknown'})`,
+      );
     }
-
-    return { payload: consumed };
   }
 
   static extractBearerToken(authorizationHeader: string | undefined): string | undefined {

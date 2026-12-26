@@ -24,137 +24,120 @@ export interface Stage1Result {
   matchedUnknownLocation: boolean;
 }
 
+type Stage1RejectionReason = NonNullable<Stage1Result['reason']>;
+
+function reject(
+  reason: Stage1RejectionReason,
+  matchedUnknownLocation = false,
+): Stage1Result {
+  return {
+    passed: false,
+    reason,
+    travelBorderline: false,
+    matchedUnknownLocation,
+  };
+}
+
+function normalizeKeywords(keywords: readonly string[]): string[] {
+  return keywords.map((k) => k.trim().toLowerCase()).filter(Boolean);
+}
+
+function checkBasicEligibility(listing: Listing): Stage1RejectionReason | undefined {
+  if (!listing.isFree || listing.price !== 0) return 'not_free';
+  if (listing.status !== 'available') return 'listing_unavailable';
+  if (listing.duplicateOfListingId) return 'duplicate_listing';
+  return undefined;
+}
+
+function getApprovedDonorKeywords(item: WantedItem): string[] {
+  // Only user-approved donor devices are eligible for matching (never unapproved AI suggestions)
+  return item.donorDeviceSuggestions
+    .filter((d) => d.approved)
+    .flatMap((d) => (d.partNumber ? [d.name, d.partNumber] : [d.name]));
+}
+
+function checkKeywordRules(item: WantedItem, haystack: string): Stage1RejectionReason | undefined {
+  const excludedKeywords = normalizeKeywords(item.exclusionKeywords);
+  if (excludedKeywords.some((kw) => haystack.includes(kw))) {
+    return 'excluded_keyword';
+  }
+
+  const inclusionPool = normalizeKeywords([
+    ...item.inclusionKeywords,
+    ...item.strongKeywords,
+    ...getApprovedDonorKeywords(item),
+  ]);
+
+  if (inclusionPool.length > 0 && !inclusionPool.some((kw) => haystack.includes(kw))) {
+    return 'no_inclusion_match';
+  }
+  return undefined;
+}
+
+function evaluateUnknownLocation(
+  item: WantedItem,
+  haystack: string,
+  options: Stage1Options,
+): Stage1Result {
+  const strongPool = normalizeKeywords(item.strongKeywords);
+  const hasStrongMatch = strongPool.some((kw) => haystack.includes(kw));
+  if (!hasStrongMatch) {
+    return reject('unknown_location_weak_match', true);
+  }
+  if (options.unknownLocationUsedToday >= options.unknownLocationDailyCap) {
+    return reject('unknown_location_cap_exceeded', true);
+  }
+  return {
+    passed: true,
+    travelBorderline: false,
+    matchedUnknownLocation: true,
+  };
+}
+
+function evaluateTravelDistance(
+  item: WantedItem,
+  listing: Listing,
+  options: Stage1Options,
+): Stage1Result {
+  const est = listing.estimatedTravelMinutes;
+  if (est === undefined) {
+    return options.requireTravelEstimate
+      ? reject('missing_travel_estimate')
+      : { passed: true, travelBorderline: false, matchedUnknownLocation: false };
+  }
+
+  const maxMinutes = item.maxTravelMinutesOverride ?? options.defaultMaxTravelMinutes;
+  const borderlineCap = maxMinutes * (1 + options.borderlineTravelMarginPercent / 100);
+  if (est > borderlineCap) {
+    return reject('travel_too_far');
+  }
+
+  return {
+    passed: true,
+    travelBorderline: est > maxMinutes,
+    matchedUnknownLocation: false,
+  };
+}
+
 export function evaluateStage1(
   item: WantedItem,
   listing: Listing,
   options: Stage1Options,
 ): Stage1Result {
-  if (!listing.isFree || listing.price !== 0) {
-    return {
-      passed: false,
-      reason: 'not_free',
-      travelBorderline: false,
-      matchedUnknownLocation: false,
-    };
-  }
-
-  if (listing.status !== 'available') {
-    return {
-      passed: false,
-      reason: 'listing_unavailable',
-      travelBorderline: false,
-      matchedUnknownLocation: false,
-    };
-  }
-
-  if (listing.duplicateOfListingId) {
-    return {
-      passed: false,
-      reason: 'duplicate_listing',
-      travelBorderline: false,
-      matchedUnknownLocation: false,
-    };
+  const eligibilityRejection = checkBasicEligibility(listing);
+  if (eligibilityRejection) {
+    return reject(eligibilityRejection);
   }
 
   const haystack = `${listing.title}\n${listing.description}`.toLowerCase();
-
-  for (const excluded of item.exclusionKeywords) {
-    const kw = excluded.trim().toLowerCase();
-    if (kw && haystack.includes(kw)) {
-      return {
-        passed: false,
-        reason: 'excluded_keyword',
-        travelBorderline: false,
-        matchedUnknownLocation: false,
-      };
-    }
-  }
-
-  // Only user-approved donor devices are eligible for matching (never unapproved AI suggestions)
-  const approvedDonorKeywords = item.donorDeviceSuggestions
-    .filter((d) => d.approved)
-    .flatMap((d) => (d.partNumber ? [d.name, d.partNumber] : [d.name]));
-
-  const inclusionPool = [
-    ...item.inclusionKeywords,
-    ...item.strongKeywords,
-    ...approvedDonorKeywords,
-  ]
-    .map((k) => k.trim().toLowerCase())
-    .filter(Boolean);
-
-  const matchesInclusion =
-    inclusionPool.length === 0 || inclusionPool.some((kw) => haystack.includes(kw));
-
-  if (!matchesInclusion) {
-    return {
-      passed: false,
-      reason: 'no_inclusion_match',
-      travelBorderline: false,
-      matchedUnknownLocation: false,
-    };
+  const keywordRejection = checkKeywordRules(item, haystack);
+  if (keywordRejection) {
+    return reject(keywordRejection);
   }
 
   if (listing.locationPrecision === 'unknown') {
-    const strongPool = item.strongKeywords
-      .map((k) => k.trim().toLowerCase())
-      .filter(Boolean);
-    const hasStrongMatch =
-      strongPool.length > 0 && strongPool.some((kw) => haystack.includes(kw));
-    if (!hasStrongMatch) {
-      return {
-        passed: false,
-        reason: 'unknown_location_weak_match',
-        travelBorderline: false,
-        matchedUnknownLocation: true,
-      };
-    }
-    if (options.unknownLocationUsedToday >= options.unknownLocationDailyCap) {
-      return {
-        passed: false,
-        reason: 'unknown_location_cap_exceeded',
-        travelBorderline: false,
-        matchedUnknownLocation: true,
-      };
-    }
-    return {
-      passed: true,
-      travelBorderline: false,
-      matchedUnknownLocation: true,
-    };
+    return evaluateUnknownLocation(item, haystack, options);
   }
 
-  const maxMinutes = item.maxTravelMinutesOverride ?? options.defaultMaxTravelMinutes;
-  const borderlineCap = maxMinutes * (1 + options.borderlineTravelMarginPercent / 100);
-  const est = listing.estimatedTravelMinutes;
-
-  let travelBorderline = false;
-  if (est === undefined) {
-    if (options.requireTravelEstimate) {
-      return {
-        passed: false,
-        reason: 'missing_travel_estimate',
-        travelBorderline: false,
-        matchedUnknownLocation: false,
-      };
-    }
-  } else {
-    if (est > borderlineCap) {
-      return {
-        passed: false,
-        reason: 'travel_too_far',
-        travelBorderline: false,
-        matchedUnknownLocation: false,
-      };
-    }
-    if (est > maxMinutes) {
-      travelBorderline = true;
-    }
-  }
-
-  return {
-    passed: true,
-    travelBorderline,
-    matchedUnknownLocation: false,
-  };
+  return evaluateTravelDistance(item, listing, options);
 }

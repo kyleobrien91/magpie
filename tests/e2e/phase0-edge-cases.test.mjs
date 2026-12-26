@@ -1,81 +1,39 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
-import {
-  AIProviderRouter,
-  loadPluginsConfig,
-  MagpieOrchestrator,
-  QuotaGovernor,
-  SqliteStorageProvider,
-} from '../../packages/core/dist/index.js';
+import { MagpieOrchestrator, SqliteStorageProvider } from '../../packages/core/dist/index.js';
 import { ConflictError, Stage2VerdictSchema } from '../../packages/contracts/dist/index.js';
 import { MockPlatformConnector } from '../../plugins/connectors/mock/dist/index.js';
 import { MockAIProvider } from '../../plugins/ai/mock/dist/index.js';
+import {
+  makeBaseConfig,
+  makeLead as makeSharedLead,
+  makeListing,
+  makeMockRouter,
+  makeRawListing,
+  makeUserProfile,
+  makeWantedItem,
+} from '../helpers/fixtures.mjs';
 
-const baseProfile = {
-  id: 'user-1',
-  firstName: 'Alex',
-  originOutcode: 'E8',
-  defaultMaxTravelMinutes: 40,
-  defaultTransportMode: 'Bus/Tube/Overground',
-  defaultAutonomyMode: 'Semi-Auto',
-  weeklyWindows: [],
-  quietHours: { enabled: true, startHHMM: '23:00', endHHMM: '07:00', tz: 'Europe/London' },
-};
+const baseProfile = makeUserProfile();
 
 describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
   it('preserves priorState across unrelated transitionState patches and clears on explicit undefined', () => {
     const store = new SqliteStorageProvider(':memory:');
-    const now = '2026-12-25T10:00:00.000Z';
-    store.wantedItems.create({
-      id: 'w1',
-      rawPrompt: 'desk',
-      title: 'Desk',
-      category: 'Furniture',
-      inclusionKeywords: ['desk'],
-      strongKeywords: ['desk'],
-      donorDeviceSuggestions: [],
-      exclusionKeywords: [],
-      conditionRules: '',
-      quantityNeeded: 1,
-      quantityCollected: 0,
-      haulageRequirement: 'car_or_trolley_required',
-      autonomyMode: 'Semi-Auto',
-      status: 'Searching',
-      createdAt: now,
-      updatedAt: now,
-    });
-    store.listings.upsertByExternalId({
-      id: 'l1',
-      platform: 'mock',
-      externalId: 'e1',
-      url: 'https://example.org/e1',
-      title: 'Free desk',
-      description: '',
-      price: 0,
-      isFree: true,
-      photos: [],
-      approximateLocation: 'E8',
-      locationPrecision: 'outcode',
-      postedAt: now,
-      status: 'available',
-      travelBorderline: false,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const lead = store.leads.create({
-      id: 'lead1',
-      wantedItemId: 'w1',
-      listingId: 'l1',
-      platform: 'mock',
-      state: 'OutreachSent',
-      isManual: false,
-      aiPaused: false,
-      draftVersion: 0,
-      version: 0,
-      createdAt: now,
-      updatedAt: now,
-    });
+    store.wantedItems.create(
+      makeWantedItem({
+        id: 'w1',
+        rawPrompt: 'desk',
+        title: 'Desk',
+        category: 'Furniture',
+        inclusionKeywords: ['desk'],
+        strongKeywords: ['desk'],
+        haulageRequirement: 'car_or_trolley_required',
+      }),
+    );
+    store.listings.upsertByExternalId(
+      makeListing('l1', { externalId: 'e1', title: 'Free desk', description: '' }),
+    );
+    const lead = store.leads.create(makeSharedLead('lead1', 'w1', 'l1', { state: 'OutreachSent' }));
     const cancelPending = store.leads.transitionState(lead.id, 'CancelPending', {
       capturePriorState: true,
     });
@@ -107,16 +65,7 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
         };
       },
     });
-    const router = new AIProviderRouter({
-      providers: new Map([[flaky.id, flaky]]),
-      routing: {
-        intake: ['flaky'],
-        stage2_match_vision: ['flaky'],
-        stage2_match_text: ['flaky'],
-        outreach: ['flaky'],
-      },
-      quotaGovernor: new QuotaGovernor(store, 0.85),
-    });
+    const router = makeMockRouter(store, [flaky]);
 
     await router.completeText('stage2_match_text', 'Classify listing: ThinkPad T480', Stage2VerdictSchema);
     assert.equal(seenPrompts.length, 2);
@@ -126,34 +75,25 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
   });
 
   it('persists travelBorderline, enforces unknown-location daily cap across scans, and keeps connector Healthy on AIQueuePausedError', async () => {
-    const baseCfg = loadPluginsConfig(resolve('config/plugins.config.yaml'));
-    const config = {
-      ...baseCfg,
+    const config = makeBaseConfig({
       core: {
-        ...baseCfg.core,
         dryRun: false,
         borderlineTravelMarginPercent: 25,
         unknownLocationDailyCapPhase1: 1,
       },
-    };
+    });
     const nowIso = '2026-12-25T10:00:00.000Z';
     const clock = () => new Date(nowIso);
     const store = new SqliteStorageProvider(':memory:');
 
     const fixtures = [
-      {
-        externalId: 'unknown-1',
-        url: 'https://example.org/unknown-1',
+      makeRawListing('unknown-1', {
         title: 'Free T480 laptop',
         description: 'Location omitted',
-        price: 0,
-        isFree: true,
-        photos: [],
         approximateLocation: '',
         locationPrecision: 'unknown',
         postedAt: nowIso,
-        status: 'available',
-      },
+      }),
     ];
     const connector = new MockPlatformConnector({
       id: 'mock-messaging',
@@ -163,27 +103,12 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
     const ai = new MockAIProvider({
       id: 'text-only',
       capabilities: { supportsVision: false },
-      textHandler: () => ({
-        verdict: 'MATCH_HIGH',
-        confidence: 0.9,
-        reasoning: 'Match',
-      }),
+      textHandler: () => ({ verdict: 'MATCH_HIGH', confidence: 0.9, reasoning: 'Match' }),
     });
-    const aiRouter = new AIProviderRouter({
-      providers: new Map([[ai.id, ai]]),
-      routing: {
-        intake: ['text-only'],
-        stage2_match_vision: ['text-only'], // no vision provider available
-        stage2_match_text: ['text-only'],
-        outreach: ['text-only'],
-      },
-      quotaGovernor: new QuotaGovernor(store, 0.85),
-    });
-
     const orchestrator = new MagpieOrchestrator({
       config,
       storage: store,
-      aiRouter,
+      aiRouter: makeMockRouter(store, [ai]),
       connectors: new Map([['mock-messaging', connector]]),
       userProfile: baseProfile,
       clock,
@@ -202,32 +127,19 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
 
     // Add a second unknown-location listing and a photo listing (triggers AIQueuePausedError)
     fixtures.push(
-      {
-        externalId: 'unknown-2',
-        url: 'https://example.org/unknown-2',
+      makeRawListing('unknown-2', {
         title: 'Free T480 laptop 2',
         description: 'Location omitted',
-        price: 0,
-        isFree: true,
-        photos: [],
         approximateLocation: '',
         locationPrecision: 'unknown',
         postedAt: nowIso,
-        status: 'available',
-      },
-      {
-        externalId: 'photo-1',
-        url: 'https://example.org/photo-1',
+      }),
+      makeRawListing('photo-1', {
         title: 'Free T480 with photo',
         description: 'Hackney E8',
-        price: 0,
-        isFree: true,
         photos: ['https://example.org/photo-1.jpg'],
-        approximateLocation: 'E8',
-        locationPrecision: 'outcode',
         postedAt: nowIso,
-        status: 'available',
-      },
+      }),
     );
 
     const scan2 = await orchestrator.scanItem(item.id);
@@ -238,38 +150,27 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
     assert.equal(scan2.connectorErrors.length, 0);
 
     // Verify travelBorderline persistence directly via listing with estimatedTravelMinutes
-    store.listings.upsertByExternalId({
-      id: 'mock-messaging:borderline-1',
-      platform: 'mock-messaging',
-      externalId: 'borderline-1',
-      url: 'https://example.org/borderline-1',
-      title: 'Free T480 borderline',
-      description: 'SE10',
-      price: 0,
-      isFree: true,
-      photos: [],
-      approximateLocation: 'SE10',
-      locationPrecision: 'outcode',
-      estimatedTravelMinutes: 46, // > 40, <= 50 (+25%)
-      postedAt: nowIso,
-      status: 'available',
-      travelBorderline: false,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
-    fixtures.push({
-      externalId: 'borderline-1',
-      url: 'https://example.org/borderline-1',
-      title: 'Free T480 borderline',
-      description: 'SE10',
-      price: 0,
-      isFree: true,
-      photos: [],
-      approximateLocation: 'SE10',
-      locationPrecision: 'outcode',
-      postedAt: nowIso,
-      status: 'available',
-    });
+    store.listings.upsertByExternalId(
+      makeListing('mock-messaging:borderline-1', {
+        platform: 'mock-messaging',
+        externalId: 'borderline-1',
+        title: 'Free T480 borderline',
+        description: 'SE10',
+        approximateLocation: 'SE10',
+        estimatedTravelMinutes: 46, // > 40, <= 50 (+25%)
+        postedAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }),
+    );
+    fixtures.push(
+      makeRawListing('borderline-1', {
+        title: 'Free T480 borderline',
+        description: 'SE10',
+        approximateLocation: 'SE10',
+        postedAt: nowIso,
+      }),
+    );
     await orchestrator.scanItem(item.id);
     assert.equal(store.listings.getById('mock-messaging:borderline-1')?.travelBorderline, true);
 
@@ -277,15 +178,7 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
   });
 
   it('enforces dryRun zero-send, partial fulfilment, HumanTakeover/Escalated/PickupScheduled ManualCancelRequired, stale/double Undo rejection, and post-expiry Undo rejection', async () => {
-    const baseCfg = loadPluginsConfig(resolve('config/plugins.config.yaml'));
-    const config = {
-      ...baseCfg,
-      core: {
-        ...baseCfg.core,
-        dryRun: true,
-        undoGraceWindowSeconds: 180,
-      },
-    };
+    const config = makeBaseConfig({ core: { dryRun: true, undoGraceWindowSeconds: 180 } });
     let currentMs = Date.UTC(2026, 11, 25, 10, 0, 0);
     const clock = () => new Date(currentMs);
     const store = new SqliteStorageProvider(':memory:');
@@ -294,41 +187,17 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
       id: 'mock-messaging',
       supportsMessaging: true,
       listings: [
-        {
-          externalId: 'dry-1',
-          url: 'https://example.org/dry-1',
+        makeRawListing('dry-1', {
           title: 'Free T480 dry run test',
           description: 'E8',
-          price: 0,
-          isFree: true,
-          photos: [],
-          approximateLocation: 'E8',
-          locationPrecision: 'outcode',
           postedAt: clock().toISOString(),
-          status: 'available',
-        },
+        }),
       ],
     });
-    const ai = new MockAIProvider({
-      id: 'mock-ai',
-      capabilities: { supportsVision: true },
-      textHandler: () => ({ verdict: 'MATCH_HIGH', confidence: 0.9, reasoning: 'ok' }),
-    });
-    const aiRouter = new AIProviderRouter({
-      providers: new Map([[ai.id, ai]]),
-      routing: {
-        intake: ['mock-ai'],
-        stage2_match_vision: ['mock-ai'],
-        stage2_match_text: ['mock-ai'],
-        outreach: ['mock-ai'],
-      },
-      quotaGovernor: new QuotaGovernor(store, 0.85),
-    });
-
     const orchestrator = new MagpieOrchestrator({
       config,
       storage: store,
-      aiRouter,
+      aiRouter: makeMockRouter(store, () => ({ verdict: 'MATCH_HIGH', confidence: 0.9, reasoning: 'ok' })),
       connectors: new Map([['mock-messaging', connector]]),
       userProfile: baseProfile,
       clock,
@@ -347,37 +216,27 @@ describe('Phase 0 Edge Cases & Adversarial Regression Tests', () => {
     assert.equal(connector.sentMessages.length, 0);
 
     const makeLead = (id, state, isManual = false) => {
-      store.listings.upsertByExternalId({
-        id: `list-${id}`,
-        platform: 'mock-messaging',
-        externalId: `ext-${id}`,
-        url: `https://example.org/${id}`,
-        title: `Free T480 ${id}`,
-        description: '',
-        price: 0,
-        isFree: true,
-        photos: [],
-        approximateLocation: 'E8',
-        locationPrecision: 'outcode',
-        postedAt: clock().toISOString(),
-        status: 'available',
-        travelBorderline: false,
-        createdAt: clock().toISOString(),
-        updatedAt: clock().toISOString(),
-      });
-      return store.leads.create({
-        id,
-        wantedItemId: item.id,
-        listingId: `list-${id}`,
-        platform: 'mock-messaging',
-        state,
-        isManual,
-        aiPaused: false,
-        draftVersion: 0,
-        version: 0,
-        createdAt: clock().toISOString(),
-        updatedAt: clock().toISOString(),
-      });
+      const now = clock().toISOString();
+      store.listings.upsertByExternalId(
+        makeListing(`list-${id}`, {
+          platform: 'mock-messaging',
+          externalId: `ext-${id}`,
+          title: `Free T480 ${id}`,
+          description: '',
+          postedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      return store.leads.create(
+        makeSharedLead(id, item.id, `list-${id}`, {
+          platform: 'mock-messaging',
+          state,
+          isManual,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
     };
 
     const pickup1 = makeLead('pickup-1', 'PickupScheduled');

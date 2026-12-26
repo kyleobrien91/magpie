@@ -16,6 +16,8 @@ import {
   type Listing,
   type PendingDraft,
   type PluginsConfig,
+  type RawListing,
+  type Stage2Verdict,
   type UserProfile,
   type WantedItem,
 } from '@magpie/contracts';
@@ -151,17 +153,6 @@ export class MagpieOrchestrator {
   async scanItem(wantedItemId: string): Promise<ScanSummary> {
     const item = this.storage.wantedItems.get(wantedItemId);
     if (!item) throw new Error(`WantedItem not found: ${wantedItemId}`);
-    if (item.status !== 'Searching') {
-      return {
-        wantedItemId,
-        discovered: 0,
-        stage1Passed: 0,
-        stage2Matched: 0,
-        leadsCreated: [],
-        connectorErrors: [],
-        pausedQueues: [],
-      };
-    }
 
     const summary: ScanSummary = {
       wantedItemId,
@@ -173,193 +164,263 @@ export class MagpieOrchestrator {
       pausedQueues: [],
     };
 
+    if (item.status !== 'Searching') {
+      return summary;
+    }
+
     const existingLeads = this.storage.leads.listByItem(wantedItemId);
-    const existingListingIds = new Set(existingLeads.map((l) => l.listingId));
-    const todayPrefix = this.clock().toISOString().slice(0, 10);
-    let unknownLocationUsedToday = existingLeads.filter((l) => {
-      if (l.createdAt.slice(0, 10) !== todayPrefix) return false;
-      const storedListing = this.storage.listings.getById(l.listingId);
-      return storedListing?.locationPrecision === 'unknown';
-    }).length;
+    const context = {
+      summary,
+      existingListingIds: new Set(existingLeads.map((l) => l.listingId)),
+      unknownLocationUsedToday: this.countUnknownLocationUsedToday(existingLeads),
+    };
 
     for (const [connectorId, connector] of this.connectors.entries()) {
-      const connectorCfg = this.config.connectors[connectorId];
-      if (connectorCfg && !connectorCfg.enabled) {
-        this.connectorHealth.set(connectorId, 'Disabled');
-        continue;
-      }
-
-      try {
-        const health = await connector.healthCheck();
-        const bucket = healthStatusToBucket(health.status, true);
-        this.connectorHealth.set(connectorId, bucket);
-        if (bucket === 'AuthRequired') {
-          summary.connectorErrors.push({
-            connectorId,
-            error: `Connector requires auth: ${connector.getAuthInstructions()}`,
-          });
-          continue;
-        }
-
-        const discovery = await connector.discoverListings(item, {
-          originOutcode: this.userProfile.originOutcode,
-          maxTravelMinutes:
-            item.maxTravelMinutesOverride ?? this.userProfile.defaultMaxTravelMinutes,
-        });
-
-        for (const raw of discovery.listings) {
-          summary.discovered += 1;
-          const nowIso = this.clock().toISOString();
-          const maxTravelMinutes =
-            item.maxTravelMinutesOverride ?? this.userProfile.defaultMaxTravelMinutes;
-          const transportMode =
-            item.transportModeOverride ?? this.userProfile.defaultTransportMode;
-          let estimatedTravelMinutes = raw.estimatedTravelMinutes;
-          if (
-            estimatedTravelMinutes === undefined &&
-            this.availabilityProvider &&
-            raw.locationPrecision !== 'unknown'
-          ) {
-            const estimate = await this.availabilityProvider.estimateTravel(
-              this.userProfile.originOutcode,
-              {
-                approximateLocation: raw.approximateLocation,
-                locationPrecision: raw.locationPrecision,
-                latitude: raw.latitude,
-                longitude: raw.longitude,
-              },
-              transportMode,
-              maxTravelMinutes,
-              this.config.core.borderlineTravelMarginPercent,
-            );
-            estimatedTravelMinutes = estimate.estimatedMinutes;
-          }
-
-          const listing: Listing = this.storage.listings.upsertByExternalId({
-            id: `${connectorId}:${raw.externalId}`,
-            platform: connectorId,
-            externalId: raw.externalId,
-            url: raw.url,
-            title: raw.title,
-            description: raw.description,
-            price: raw.price,
-            isFree: raw.isFree,
-            photos: raw.photos,
-            approximateLocation: raw.approximateLocation,
-            locationPrecision: raw.locationPrecision,
-            latitude: raw.latitude,
-            longitude: raw.longitude,
-            estimatedTravelMinutes,
-            postedAt: raw.postedAt,
-            giverHandle: raw.giverHandle,
-            status: raw.status,
-            travelBorderline: false,
-            createdAt: nowIso,
-            updatedAt: nowIso,
-          });
-
-          if (existingListingIds.has(listing.id)) {
-            continue;
-          }
-
-          const s1 = evaluateStage1(item, listing, {
-            defaultMaxTravelMinutes: this.userProfile.defaultMaxTravelMinutes,
-            borderlineTravelMarginPercent: this.config.core.borderlineTravelMarginPercent,
-            unknownLocationDailyCap: this.config.core.unknownLocationDailyCapPhase1,
-            unknownLocationUsedToday,
-            requireTravelEstimate: this.availabilityProvider !== undefined,
-          });
-
-          if (!s1.passed) {
-            continue;
-          }
-          if (s1.travelBorderline && !listing.travelBorderline) {
-            this.storage.listings.upsertByExternalId({
-              ...listing,
-              travelBorderline: true,
-              updatedAt: this.clock().toISOString(),
-            });
-          }
-          if (s1.matchedUnknownLocation) {
-            unknownLocationUsedToday += 1;
-          }
-          summary.stage1Passed += 1;
-
-          const prompt = [
-            `Wanted item: ${item.title}`,
-            `Condition rules: ${item.conditionRules}`,
-            wrapUntrustedData('listing_title', listing.title),
-            wrapUntrustedData('listing_description', listing.description),
-            'Return strict JSON matching Stage2VerdictSchema.',
-          ].join('\n');
-
-          let aiResult;
-          try {
-            aiResult =
-              listing.photos.length > 0
-                ? await this.aiRouter.analyzeMultimodal(
-                    prompt,
-                    listing.photos.map((url) => ({ mimeType: 'image/jpeg', url })),
-                    Stage2VerdictSchema,
-                  )
-                : await this.aiRouter.completeText(
-                    'stage2_match_text',
-                    prompt,
-                    Stage2VerdictSchema,
-                  );
-          } catch (aiErr) {
-            if (aiErr instanceof AIQueuePausedError) {
-              if (!summary.pausedQueues.includes(aiErr.taskClass)) {
-                summary.pausedQueues.push(aiErr.taskClass);
-              }
-              // Keep connector Healthy; leave Stage-1 survivor unprocessed until quota resets.
-              continue;
-            }
-            throw aiErr;
-          }
-
-          const routing = applyConfidenceThresholds(
-            aiResult.value,
-            this.config.core.confidenceThresholds,
-          );
-
-          if (routing.effectiveVerdict === 'NO_MATCH') {
-            this.storage.auditLogs.append({
-              id: randomUUID(),
-              entityType: 'listing',
-              entityId: listing.id,
-              event: 'stage2_rejected',
-              detail: {
-                rawVerdict: routing.rawVerdict,
-                confidence: routing.confidence,
-                reasoning: routing.reasoning,
-              },
-              createdAt: this.clock().toISOString(),
-            });
-            continue;
-          }
-
-          summary.stage2Matched += 1;
-
-          const lead = await this.createAndDispatchLead(
-            item,
-            listing,
-            connector,
-            routing.effectiveVerdict,
-            aiResult.value,
-            routing.clarifyingQuestions,
-          );
-          existingListingIds.add(listing.id);
-          summary.leadsCreated.push(lead);
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        this.connectorHealth.set(connectorId, 'Degraded');
-        summary.connectorErrors.push({ connectorId, error: message });
-      }
+      await this.scanConnector(item, connectorId, connector, context);
     }
 
     return summary;
+  }
+
+  private countUnknownLocationUsedToday(existingLeads: Lead[]): number {
+    const todayPrefix = this.clock().toISOString().slice(0, 10);
+    return existingLeads.filter((lead) => {
+      if (lead.createdAt.slice(0, 10) !== todayPrefix) return false;
+      return this.storage.listings.getById(lead.listingId)?.locationPrecision === 'unknown';
+    }).length;
+  }
+
+  private async scanConnector(
+    item: WantedItem,
+    connectorId: string,
+    connector: IPlatformConnector,
+    context: {
+      summary: ScanSummary;
+      existingListingIds: Set<string>;
+      unknownLocationUsedToday: number;
+    },
+  ): Promise<void> {
+    const connectorCfg = this.config.connectors[connectorId];
+    if (connectorCfg && !connectorCfg.enabled) {
+      this.connectorHealth.set(connectorId, 'Disabled');
+      return;
+    }
+
+    try {
+      const health = await connector.healthCheck();
+      const bucket = healthStatusToBucket(health.status, true);
+      this.connectorHealth.set(connectorId, bucket);
+      if (bucket === 'AuthRequired') {
+        context.summary.connectorErrors.push({
+          connectorId,
+          error: `Connector requires auth: ${connector.getAuthInstructions()}`,
+        });
+        return;
+      }
+
+      const discovery = await connector.discoverListings(item, {
+        originOutcode: this.userProfile.originOutcode,
+        maxTravelMinutes:
+          item.maxTravelMinutesOverride ?? this.userProfile.defaultMaxTravelMinutes,
+      });
+
+      for (const raw of discovery.listings) {
+        await this.processDiscoveredListing(item, connectorId, connector, raw, context);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.connectorHealth.set(connectorId, 'Degraded');
+      context.summary.connectorErrors.push({ connectorId, error: message });
+    }
+  }
+
+  private async resolveTravelEstimate(
+    item: WantedItem,
+    raw: RawListing,
+  ): Promise<number | undefined> {
+    if (
+      raw.estimatedTravelMinutes !== undefined ||
+      !this.availabilityProvider ||
+      raw.locationPrecision === 'unknown'
+    ) {
+      return raw.estimatedTravelMinutes;
+    }
+
+    const maxTravelMinutes =
+      item.maxTravelMinutesOverride ?? this.userProfile.defaultMaxTravelMinutes;
+    const transportMode = item.transportModeOverride ?? this.userProfile.defaultTransportMode;
+    const estimate = await this.availabilityProvider.estimateTravel(
+      this.userProfile.originOutcode,
+      {
+        approximateLocation: raw.approximateLocation,
+        locationPrecision: raw.locationPrecision,
+        latitude: raw.latitude,
+        longitude: raw.longitude,
+      },
+      transportMode,
+      maxTravelMinutes,
+      this.config.core.borderlineTravelMarginPercent,
+    );
+    return estimate.estimatedMinutes;
+  }
+
+  private async upsertDiscoveredListing(
+    item: WantedItem,
+    connectorId: string,
+    raw: RawListing,
+  ): Promise<Listing> {
+    const nowIso = this.clock().toISOString();
+    const estimatedTravelMinutes = await this.resolveTravelEstimate(item, raw);
+    return this.storage.listings.upsertByExternalId({
+      id: `${connectorId}:${raw.externalId}`,
+      platform: connectorId,
+      externalId: raw.externalId,
+      url: raw.url,
+      title: raw.title,
+      description: raw.description,
+      price: raw.price,
+      isFree: raw.isFree,
+      photos: raw.photos,
+      approximateLocation: raw.approximateLocation,
+      locationPrecision: raw.locationPrecision,
+      latitude: raw.latitude,
+      longitude: raw.longitude,
+      estimatedTravelMinutes,
+      postedAt: raw.postedAt,
+      giverHandle: raw.giverHandle,
+      status: raw.status,
+      travelBorderline: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+
+  private async evaluateStage2ForListing(
+    item: WantedItem,
+    listing: Listing,
+    summary: ScanSummary,
+  ): Promise<Stage2Verdict | undefined> {
+    const prompt = [
+      `Wanted item: ${item.title}`,
+      `Condition rules: ${item.conditionRules}`,
+      wrapUntrustedData('listing_title', listing.title),
+      wrapUntrustedData('listing_description', listing.description),
+      'Return strict JSON matching Stage2VerdictSchema.',
+    ].join('\n');
+
+    try {
+      const aiResult =
+        listing.photos.length > 0
+          ? await this.aiRouter.analyzeMultimodal(
+              prompt,
+              listing.photos.map((url) => ({ mimeType: 'image/jpeg', url })),
+              Stage2VerdictSchema,
+            )
+          : await this.aiRouter.completeText('stage2_match_text', prompt, Stage2VerdictSchema);
+      return aiResult.value;
+    } catch (aiErr) {
+      if (aiErr instanceof AIQueuePausedError) {
+        if (!summary.pausedQueues.includes(aiErr.taskClass)) {
+          summary.pausedQueues.push(aiErr.taskClass);
+        }
+        // Keep connector Healthy; leave Stage-1 survivor unprocessed until quota resets.
+        return undefined;
+      }
+      throw aiErr;
+    }
+  }
+
+  private async processDiscoveredListing(
+    item: WantedItem,
+    connectorId: string,
+    connector: IPlatformConnector,
+    raw: RawListing,
+    context: {
+      summary: ScanSummary;
+      existingListingIds: Set<string>;
+      unknownLocationUsedToday: number;
+    },
+  ): Promise<void> {
+    context.summary.discovered += 1;
+    const listing = await this.upsertDiscoveredListing(item, connectorId, raw);
+    if (context.existingListingIds.has(listing.id)) {
+      return;
+    }
+
+    const s1 = evaluateStage1(item, listing, {
+      defaultMaxTravelMinutes: this.userProfile.defaultMaxTravelMinutes,
+      borderlineTravelMarginPercent: this.config.core.borderlineTravelMarginPercent,
+      unknownLocationDailyCap: this.config.core.unknownLocationDailyCapPhase1,
+      unknownLocationUsedToday: context.unknownLocationUsedToday,
+      requireTravelEstimate: this.availabilityProvider !== undefined,
+    });
+    if (!s1.passed) {
+      return;
+    }
+
+    this.applyStage1PassState(listing, s1, context);
+    const verdict = await this.evaluateStage2ForListing(item, listing, context.summary);
+    if (!verdict) {
+      return;
+    }
+
+    const routing = applyConfidenceThresholds(verdict, this.config.core.confidenceThresholds);
+    if (routing.effectiveVerdict === 'NO_MATCH') {
+      this.recordStage2Rejection(listing.id, routing);
+      return;
+    }
+
+    context.summary.stage2Matched += 1;
+    const lead = await this.createAndDispatchLead(
+      item,
+      listing,
+      connector,
+      routing.effectiveVerdict,
+      verdict,
+      routing.clarifyingQuestions,
+    );
+    context.existingListingIds.add(listing.id);
+    context.summary.leadsCreated.push(lead);
+  }
+
+  private applyStage1PassState(
+    listing: Listing,
+    s1: { travelBorderline: boolean; matchedUnknownLocation: boolean },
+    context: { summary: ScanSummary; unknownLocationUsedToday: number },
+  ): void {
+    if (s1.travelBorderline && !listing.travelBorderline) {
+      this.storage.listings.upsertByExternalId({
+        ...listing,
+        travelBorderline: true,
+        updatedAt: this.clock().toISOString(),
+      });
+    }
+    if (s1.matchedUnknownLocation) {
+      context.unknownLocationUsedToday += 1;
+    }
+    context.summary.stage1Passed += 1;
+  }
+
+  private recordStage2Rejection(
+    listingId: string,
+    routing: ReturnType<typeof applyConfidenceThresholds>,
+  ): void {
+    this.storage.auditLogs.append({
+      id: randomUUID(),
+      entityType: 'listing',
+      entityId: listingId,
+      event: 'stage2_rejected',
+      detail: {
+        rawVerdict: routing.rawVerdict,
+        confidence: routing.confidence,
+        reasoning: routing.reasoning,
+      },
+      createdAt: this.clock().toISOString(),
+    });
+  }
+
+  private runAtomic<T>(fn: () => T): T {
+    return this.storage.runInTransaction ? this.storage.runInTransaction(fn) : fn();
   }
 
   /**
@@ -373,18 +434,8 @@ export class MagpieOrchestrator {
     const lead = this.storage.leads.getById(leadId);
     if (!lead) throw new Error(`Lead not found: ${leadId}`);
 
-    const executeAtomic = <T>(fn: () => T): T =>
-      this.storage.runInTransaction ? this.storage.runInTransaction(fn) : fn();
-
-    return executeAtomic(() => {
-      const currentItem = this.storage.wantedItems.get(lead.wantedItemId);
-      if (!currentItem) throw new Error(`WantedItem not found: ${lead.wantedItemId}`);
-      if (currentItem.status !== 'Searching') {
-        throw new ConflictError(
-          `Cannot confirm pickup while item ${currentItem.id} is in status ${currentItem.status}`,
-        );
-      }
-
+    return this.runAtomic(() => {
+      const currentItem = this.assertItemSearchingForPickup(lead.wantedItemId);
       const willFulfil = currentItem.quantityCollected + 1 >= currentItem.quantityNeeded;
       const fulfilmentEventId = willFulfil ? randomUUID() : undefined;
 
@@ -392,11 +443,7 @@ export class MagpieOrchestrator {
         expectedState: 'PickupScheduled',
         patch: { fulfilmentEventId, updatedAt: nowIso },
       });
-
-      const updatedCountItem = this.storage.wantedItems.adjustCollectedCount(
-        lead.wantedItemId,
-        1,
-      );
+      const updatedCountItem = this.storage.wantedItems.adjustCollectedCount(lead.wantedItemId, 1);
 
       if (!willFulfil || !fulfilmentEventId) {
         return {
@@ -408,106 +455,141 @@ export class MagpieOrchestrator {
         };
       }
 
-      const fulfilledItem = this.storage.wantedItems.update(updatedCountItem.id, {
-        status: 'Fulfilled',
-        updatedAt: nowIso,
-      });
-
-      const graceMs = this.config.core.undoGraceWindowSeconds * 1000;
-      const cancelRunAtIso = new Date(now.getTime() + graceMs).toISOString();
-
-      const activeLeads = this.storage.leads
-        .listActiveByItem(updatedCountItem.id)
-        .filter((l) => l.id !== leadId);
-
-      const cancelPendingLeads: Lead[] = [];
-      const manualCancelLeads: Lead[] = [];
-      const dismissedLeads: Lead[] = [];
-
-      for (const other of activeLeads) {
-        if (UNCONTACTED_PENDING_STATES.has(other.state)) {
-          dismissedLeads.push(
-            this.storage.leads.transitionState(other.id, 'Dismissed', {
-              patch: { fulfilmentEventId, updatedAt: nowIso },
-            }),
-          );
-          continue;
-        }
-
-        const isUserOwned =
-          USER_OWNED_ACTIVE_STATES.has(other.state) ||
-          (other.isManual &&
-            (other.state === 'OutreachSent' ||
-              other.state === 'Clarifying' ||
-              other.state === 'Coordinating' ||
-              other.state === 'PickupScheduled'));
-
-        if (isUserOwned) {
-          manualCancelLeads.push(
-            this.storage.leads.transitionState(other.id, 'ManualCancelRequired', {
-              capturePriorState: true,
-              patch: { fulfilmentEventId, updatedAt: nowIso },
-            }),
-          );
-          continue;
-        }
-
-        if (AUTOMATED_ACTIVE_STATES.has(other.state)) {
-          const transitioned = this.storage.leads.transitionState(other.id, 'CancelPending', {
-            capturePriorState: true,
-            patch: { fulfilmentEventId, updatedAt: nowIso },
-          });
-          this.storage.jobs.enqueue({
-            id: randomUUID(),
-            jobKey: `auto_cancel:${fulfilmentEventId}:${other.id}`,
-            type: 'auto_cancel_lead',
-            payload: {
-              leadId: other.id,
-              fulfilmentEventId,
-            },
-            runAt: cancelRunAtIso,
-          });
-          cancelPendingLeads.push(transitioned);
-        }
-      }
-
-      this.storage.auditLogs.append({
-        id: randomUUID(),
-        entityType: 'wanted_item',
-        entityId: fulfilledItem.id,
-        event: 'item_fulfilled',
-        detail: {
-          fulfilmentEventId,
-          collectedLeadId: collectedLead.id,
-          cancelPendingCount: cancelPendingLeads.length,
-          manualCancelCount: manualCancelLeads.length,
-          dismissedCount: dismissedLeads.length,
-        },
-        createdAt: nowIso,
-      });
-
-      let undoToken: string | undefined;
-      if (this.actionTokens) {
-        undoToken = this.actionTokens.issue(
-          {
-            action: 'undo',
-            leadId: collectedLead.id,
-            fulfilmentEventId,
-          },
-          now.getTime(),
-        ).token;
-      }
-
-      return {
-        item: fulfilledItem,
-        lead: collectedLead,
-        fulfilmentEventId,
-        undoToken,
-        cancelPendingLeads,
-        manualCancelLeads,
-        dismissedLeads,
-      };
+      return this.completeFulfilment(updatedCountItem, collectedLead, fulfilmentEventId, now);
     });
+  }
+
+  private assertItemSearchingForPickup(wantedItemId: string): WantedItem {
+    const currentItem = this.storage.wantedItems.get(wantedItemId);
+    if (!currentItem) throw new Error(`WantedItem not found: ${wantedItemId}`);
+    if (currentItem.status !== 'Searching') {
+      throw new ConflictError(
+        `Cannot confirm pickup while item ${currentItem.id} is in status ${currentItem.status}`,
+      );
+    }
+    return currentItem;
+  }
+
+  private completeFulfilment(
+    updatedCountItem: WantedItem,
+    collectedLead: Lead,
+    fulfilmentEventId: string,
+    now: Date,
+  ): FulfilmentResult {
+    const nowIso = now.toISOString();
+    const fulfilledItem = this.storage.wantedItems.update(updatedCountItem.id, {
+      status: 'Fulfilled',
+      updatedAt: nowIso,
+    });
+
+    const cancelRunAtIso = new Date(
+      now.getTime() + this.config.core.undoGraceWindowSeconds * 1000,
+    ).toISOString();
+    const buckets = this.transitionFulfilmentSiblings({
+      wantedItemId: updatedCountItem.id,
+      collectedLeadId: collectedLead.id,
+      fulfilmentEventId,
+      nowIso,
+      cancelRunAtIso,
+    });
+
+    this.storage.auditLogs.append({
+      id: randomUUID(),
+      entityType: 'wanted_item',
+      entityId: fulfilledItem.id,
+      event: 'item_fulfilled',
+      detail: {
+        fulfilmentEventId,
+        collectedLeadId: collectedLead.id,
+        cancelPendingCount: buckets.cancelPendingLeads.length,
+        manualCancelCount: buckets.manualCancelLeads.length,
+        dismissedCount: buckets.dismissedLeads.length,
+      },
+      createdAt: nowIso,
+    });
+
+    const undoToken = this.actionTokens?.issue(
+      { action: 'undo', leadId: collectedLead.id, fulfilmentEventId },
+      now.getTime(),
+    ).token;
+
+    return {
+      item: fulfilledItem,
+      lead: collectedLead,
+      fulfilmentEventId,
+      undoToken,
+      ...buckets,
+    };
+  }
+
+  private isUserOwnedActiveLead(lead: Lead): boolean {
+    if (USER_OWNED_ACTIVE_STATES.has(lead.state)) return true;
+    return lead.isManual && AUTOMATED_ACTIVE_STATES.has(lead.state);
+  }
+
+  private transitionFulfilmentSiblings(ctx: {
+    wantedItemId: string;
+    collectedLeadId: string;
+    fulfilmentEventId: string;
+    nowIso: string;
+    cancelRunAtIso: string;
+  }): { cancelPendingLeads: Lead[]; manualCancelLeads: Lead[]; dismissedLeads: Lead[] } {
+    const buckets = {
+      cancelPendingLeads: [] as Lead[],
+      manualCancelLeads: [] as Lead[],
+      dismissedLeads: [] as Lead[],
+    };
+    const activeLeads = this.storage.leads
+      .listActiveByItem(ctx.wantedItemId)
+      .filter((l) => l.id !== ctx.collectedLeadId);
+
+    for (const other of activeLeads) {
+      this.transitionSingleFulfilmentSibling(other, ctx, buckets);
+    }
+    return buckets;
+  }
+
+  private transitionSingleFulfilmentSibling(
+    other: Lead,
+    ctx: { fulfilmentEventId: string; nowIso: string; cancelRunAtIso: string },
+    buckets: { cancelPendingLeads: Lead[]; manualCancelLeads: Lead[]; dismissedLeads: Lead[] },
+  ): void {
+    const { fulfilmentEventId, nowIso, cancelRunAtIso } = ctx;
+    if (UNCONTACTED_PENDING_STATES.has(other.state)) {
+      buckets.dismissedLeads.push(
+        this.storage.leads.transitionState(other.id, 'Dismissed', {
+          patch: { fulfilmentEventId, updatedAt: nowIso },
+        }),
+      );
+      return;
+    }
+
+    if (this.isUserOwnedActiveLead(other)) {
+      buckets.manualCancelLeads.push(
+        this.storage.leads.transitionState(other.id, 'ManualCancelRequired', {
+          capturePriorState: true,
+          patch: { fulfilmentEventId, updatedAt: nowIso },
+        }),
+      );
+      return;
+    }
+
+    if (!AUTOMATED_ACTIVE_STATES.has(other.state)) {
+      return;
+    }
+
+    const transitioned = this.storage.leads.transitionState(other.id, 'CancelPending', {
+      capturePriorState: true,
+      patch: { fulfilmentEventId, updatedAt: nowIso },
+    });
+    this.storage.jobs.enqueue({
+      id: randomUUID(),
+      jobKey: `auto_cancel:${fulfilmentEventId}:${other.id}`,
+      type: 'auto_cancel_lead',
+      payload: { leadId: other.id, fulfilmentEventId },
+      runAt: cancelRunAtIso,
+    });
+    buckets.cancelPendingLeads.push(transitioned);
   }
 
   /**
@@ -515,59 +597,19 @@ export class MagpieOrchestrator {
    * decrements quantityCollected, reopens item Fulfilled -> Searching, restores collected lead
    * to PickupScheduled, and restores every CancelPending / ManualCancelRequired lead to exact priorState.
    */
-  undoFulfilment(
-    collectedLeadId: string,
-    fulfilmentEventId: string,
-  ): UndoResult {
+  undoFulfilment(collectedLeadId: string, fulfilmentEventId: string): UndoResult {
     const now = this.clock();
     const nowIso = now.toISOString();
-    const executeAtomic = <T>(fn: () => T): T =>
-      this.storage.runInTransaction ? this.storage.runInTransaction(fn) : fn();
 
-    return executeAtomic(() => {
-      const collectedLead = this.storage.leads.getById(collectedLeadId);
-      if (!collectedLead) throw new Error(`Lead not found: ${collectedLeadId}`);
-      if (collectedLead.state !== 'Collected') {
-        throw new ConflictError(
-          `Lead ${collectedLeadId} is not Collected (current state: ${collectedLead.state})`,
-        );
-      }
-      if (collectedLead.fulfilmentEventId !== fulfilmentEventId) {
-        throw new ConflictError(
-          `Stale or mismatched fulfilmentEventId for lead ${collectedLeadId}`,
-        );
-      }
-
-      // Time-based enforcement of Undo grace window even if cancel jobs have not yet run
-      const fulfilLog = this.storage.auditLogs
-        .query({ entityType: 'wanted_item', entityId: collectedLead.wantedItemId })
-        .find(
-          (entry) =>
-            entry.event === 'item_fulfilled' &&
-            entry.detail?.['fulfilmentEventId'] === fulfilmentEventId,
-        );
-      if (fulfilLog) {
-        const deadlineMs =
-          new Date(fulfilLog.createdAt).getTime() +
-          this.config.core.undoGraceWindowSeconds * 1000;
-        if (now.getTime() > deadlineMs) {
-          throw new ConflictError(
-            `Undo grace window expired for fulfilment ${fulfilmentEventId}`,
-          );
-        }
-      }
+    return this.runAtomic(() => {
+      const collectedLead = this.assertCollectedLeadMatchesFulfilment(
+        collectedLeadId,
+        fulfilmentEventId,
+      );
+      this.assertUndoWithinGraceDeadline(collectedLead.wantedItemId, fulfilmentEventId, now);
 
       const allLeads = this.storage.leads.listByItem(collectedLead.wantedItemId);
-      const alreadyCancelled = allLeads.some(
-        (candidate) =>
-          candidate.fulfilmentEventId === fulfilmentEventId &&
-          candidate.state === 'AutoCancelled',
-      );
-      if (alreadyCancelled) {
-        throw new ConflictError(
-          `Undo window already elapsed for fulfilment ${fulfilmentEventId}: sibling lead(s) already AutoCancelled`,
-        );
-      }
+      this.assertNoSiblingAutoCancelled(allLeads, fulfilmentEventId);
 
       const collectedLeadRestored = this.storage.leads.transitionState(
         collectedLeadId,
@@ -579,44 +621,103 @@ export class MagpieOrchestrator {
       );
 
       this.storage.wantedItems.adjustCollectedCount(collectedLead.wantedItemId, -1);
-      const item = this.storage.wantedItems.setStatus(
-        collectedLead.wantedItemId,
-        'Searching',
+      const item = this.storage.wantedItems.setStatus(collectedLead.wantedItemId, 'Searching');
+      const { restoredLeads, cancelledJobs } = this.restoreFulfilmentSiblings(
+        allLeads,
+        collectedLeadId,
+        fulfilmentEventId,
+        nowIso,
       );
 
-      const restoredLeads: Lead[] = [];
-      let cancelledJobs = 0;
-
-      for (const candidate of allLeads) {
-        if (candidate.id === collectedLeadId) continue;
-        if (candidate.fulfilmentEventId !== fulfilmentEventId) continue;
-        if (
-          (candidate.state === 'CancelPending' ||
-            candidate.state === 'ManualCancelRequired') &&
-          candidate.priorState
-        ) {
-          cancelledJobs += this.storage.jobs.cancelByKey(
-            `auto_cancel:${fulfilmentEventId}:${candidate.id}`,
-          );
-          restoredLeads.push(
-            this.storage.leads.transitionState(candidate.id, candidate.priorState, {
-              patch: {
-                priorState: undefined,
-                fulfilmentEventId: undefined,
-                updatedAt: nowIso,
-              },
-            }),
-          );
-        }
-      }
-
-      return {
-        item,
-        collectedLeadRestored,
-        restoredLeads,
-        cancelledJobs,
-      };
+      return { item, collectedLeadRestored, restoredLeads, cancelledJobs };
     });
+  }
+
+  private assertCollectedLeadMatchesFulfilment(
+    collectedLeadId: string,
+    fulfilmentEventId: string,
+  ): Lead {
+    const collectedLead = this.storage.leads.getById(collectedLeadId);
+    if (!collectedLead) throw new Error(`Lead not found: ${collectedLeadId}`);
+    if (collectedLead.state !== 'Collected') {
+      throw new ConflictError(
+        `Lead ${collectedLeadId} is not Collected (current state: ${collectedLead.state})`,
+      );
+    }
+    if (collectedLead.fulfilmentEventId !== fulfilmentEventId) {
+      throw new ConflictError(`Stale or mismatched fulfilmentEventId for lead ${collectedLeadId}`);
+    }
+    return collectedLead;
+  }
+
+  private assertUndoWithinGraceDeadline(
+    wantedItemId: string,
+    fulfilmentEventId: string,
+    now: Date,
+  ): void {
+    const fulfilLog = this.storage.auditLogs
+      .query({ entityType: 'wanted_item', entityId: wantedItemId })
+      .find(
+        (entry) =>
+          entry.event === 'item_fulfilled' &&
+          entry.detail?.['fulfilmentEventId'] === fulfilmentEventId,
+      );
+    if (!fulfilLog) return;
+
+    const deadlineMs =
+      new Date(fulfilLog.createdAt).getTime() + this.config.core.undoGraceWindowSeconds * 1000;
+    if (now.getTime() > deadlineMs) {
+      throw new ConflictError(`Undo grace window expired for fulfilment ${fulfilmentEventId}`);
+    }
+  }
+
+  private assertNoSiblingAutoCancelled(allLeads: Lead[], fulfilmentEventId: string): void {
+    const alreadyCancelled = allLeads.some(
+      (candidate) =>
+        candidate.fulfilmentEventId === fulfilmentEventId && candidate.state === 'AutoCancelled',
+    );
+    if (alreadyCancelled) {
+      throw new ConflictError(
+        `Undo window already elapsed for fulfilment ${fulfilmentEventId}: sibling lead(s) already AutoCancelled`,
+      );
+    }
+  }
+
+  private restoreFulfilmentSiblings(
+    allLeads: Lead[],
+    collectedLeadId: string,
+    fulfilmentEventId: string,
+    nowIso: string,
+  ): { restoredLeads: Lead[]; cancelledJobs: number } {
+    const restoredLeads: Lead[] = [];
+    let cancelledJobs = 0;
+
+    for (const candidate of allLeads) {
+      if (!this.isRestorableFulfilmentSibling(candidate, collectedLeadId, fulfilmentEventId)) {
+        continue;
+      }
+      cancelledJobs += this.storage.jobs.cancelByKey(
+        `auto_cancel:${fulfilmentEventId}:${candidate.id}`,
+      );
+      restoredLeads.push(
+        this.storage.leads.transitionState(candidate.id, candidate.priorState!, {
+          patch: { priorState: undefined, fulfilmentEventId: undefined, updatedAt: nowIso },
+        }),
+      );
+    }
+
+    return { restoredLeads, cancelledJobs };
+  }
+
+  private isRestorableFulfilmentSibling(
+    candidate: Lead,
+    collectedLeadId: string,
+    fulfilmentEventId: string,
+  ): boolean {
+    if (candidate.id === collectedLeadId) return false;
+    if (candidate.fulfilmentEventId !== fulfilmentEventId) return false;
+    if (!candidate.priorState) return false;
+    return candidate.state === 'CancelPending' || candidate.state === 'ManualCancelRequired';
   }
 
   /**
@@ -667,39 +768,33 @@ export class MagpieOrchestrator {
     const lead = this.storage.leads.getById(leadId);
     if (!lead || lead.state !== 'CancelPending') return undefined;
 
-    const listing = this.storage.listings.getById(lead.listingId);
-    const connector = this.connectors.get(lead.platform);
     const cancelText =
       'Hi, thanks very much for getting back to me — I managed to pick one up elsewhere, so please pass this on to the next person. Thanks again!';
-
     const policy = validateOutgoingMessage(cancelText);
     if (!policy.allowed) {
       throw new Error(`Guardrail blocked cancellation message: ${JSON.stringify(policy.violations)}`);
     }
 
-    const dryRun = this.isDryRunForConnector(lead.platform);
-    const idempotencyKey = `cancel:${lead.id}`;
+    await this.dispatchCancellationMessage(lead, cancelText);
 
-    if (connector && listing && connector.capabilities.supportsMessaging && !dryRun) {
-      const { message, created } = this.storage.messages.appendWithIdempotencyKey({
-        id: randomUUID(),
-        leadId: lead.id,
-        direction: 'outbound',
-        body: cancelText,
-        idempotencyKey,
-        sendStatus: 'sending',
-        createdAt: this.clock().toISOString(),
-      });
-      if (created) {
-        const res = await connector.sendMessage(
-          listing.externalId,
-          lead.externalThreadId,
-          cancelText,
-          idempotencyKey,
-        );
-        this.storage.messages.markSendStatus(message.id, 'sent', res.externalMessageId);
-      }
-    } else {
+    return this.storage.leads.transitionState(lead.id, 'AutoCancelled', {
+      expectedState: 'CancelPending',
+      patch: { updatedAt: this.clock().toISOString() },
+    });
+  }
+
+  private async dispatchCancellationMessage(lead: Lead, cancelText: string): Promise<void> {
+    const listing = this.storage.listings.getById(lead.listingId);
+    const connector = this.connectors.get(lead.platform);
+    const idempotencyKey = `cancel:${lead.id}`;
+    const canSendLive = Boolean(
+      connector &&
+        listing &&
+        connector.capabilities.supportsMessaging &&
+        !this.isDryRunForConnector(lead.platform),
+    );
+
+    if (!canSendLive) {
       this.storage.messages.appendWithIdempotencyKey({
         id: randomUUID(),
         leadId: lead.id,
@@ -709,12 +804,27 @@ export class MagpieOrchestrator {
         sendStatus: 'sent',
         createdAt: this.clock().toISOString(),
       });
+      return;
     }
 
-    return this.storage.leads.transitionState(lead.id, 'AutoCancelled', {
-      expectedState: 'CancelPending',
-      patch: { updatedAt: this.clock().toISOString() },
+    const { message, created } = this.storage.messages.appendWithIdempotencyKey({
+      id: randomUUID(),
+      leadId: lead.id,
+      direction: 'outbound',
+      body: cancelText,
+      idempotencyKey,
+      sendStatus: 'sending',
+      createdAt: this.clock().toISOString(),
     });
+    if (!created) return;
+
+    const res = await connector!.sendMessage(
+      listing!.externalId,
+      lead.externalThreadId,
+      cancelText,
+      idempotencyKey,
+    );
+    this.storage.messages.markSendStatus(message.id, 'sent', res.externalMessageId);
   }
 
   private async createAndDispatchLead(
