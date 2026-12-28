@@ -61,3 +61,21 @@ Ingress routes for `repowise.mindspaces.online`:
 - `repowise doc-drift` — check spec vs. code divergence
 - Coverage gate (`85/75`, max drop `5`) — enforced per slice
 - `repowise decision add` — record every architectural/design choice made in the slice with its reasoning
+
+## 7. Runtime Evidence
+
+`npm run evidence` builds, runs the unit suite with Node's JUnit
+reporter (per-test timings into gitignored `.repowise-evidence/junit.xml`),
+and ingests it via `repowise evidence add --workload "magpie unit tests"
+--class unit_test` at the current HEAD. This populates the Evidence
+views (`repowise evidence status`, `repowise evidence tests`) that
+otherwise read "None found".
+
+- Run it from the indexed checkout (`~/development/magpie`), not a
+  git worktree — Repowise maps entries by checkout path and an
+  unindexed worktree has no repository record to attach evidence to.
+- `node scripts/repowise-evidence.mjs --skip-ingest` only writes the
+  JUnit report (CI, or machines without Repowise); ingest the report
+  later from the indexed checkout.
+- Re-run after merges that change the suite; evidence from an older
+  commit reads as stale and is never re-mapped.
