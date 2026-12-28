@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { UserProfile } from '@magpie/contracts';
@@ -43,10 +44,30 @@ export function createRotatingLogger(logPath: string): SchedulerLogger {
   };
 }
 
+export function resolveActionHmacSecret(
+  env: Record<string, string | undefined>,
+  isDryRun: boolean,
+  logger: SchedulerLogger,
+): string {
+  const configured = env.MAGPIE_ACTION_HMAC_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (!isDryRun) {
+    throw new Error(
+      'MAGPIE_ACTION_HMAC_SECRET (>= 16 chars) is required when MAGPIE_DRY_RUN=false',
+    );
+  }
+  logger.warn(
+    'MAGPIE_ACTION_HMAC_SECRET not set in dry-run mode; generated ephemeral random secret for this session',
+  );
+  return randomBytes(32).toString('hex');
+}
+
 export function createDefaultProfile(): UserProfile {
   return {
     id: 'owner',
-    firstName: process.env.MAGPIE_FIRST_NAME ?? 'Kyle',
+    firstName: process.env.MAGPIE_FIRST_NAME ?? 'Owner',
     originOutcode: process.env.MAGPIE_ORIGIN_OUTCODE ?? 'SW4',
     defaultMaxTravelMinutes: Number(process.env.MAGPIE_MAX_TRAVEL_MINUTES ?? '35'),
     defaultTransportMode: 'Bus/Tube/Overground',

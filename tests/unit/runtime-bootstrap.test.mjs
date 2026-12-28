@@ -8,6 +8,7 @@ import {
   loadDotEnv,
   createRotatingLogger,
   createDefaultProfile,
+  resolveActionHmacSecret,
   MAX_LOG_BYTES,
 } from '../../packages/core/dist/index.js';
 
@@ -110,8 +111,39 @@ describe('runtime bootstrap', () => {
     clearEnv('MAGPIE_FIRST_NAME', 'MAGPIE_ORIGIN_OUTCODE', 'MAGPIE_MAX_TRAVEL_MINUTES');
 
     const fallback = createDefaultProfile();
-    assert.equal(fallback.firstName, 'Kyle');
+    assert.equal(fallback.firstName, 'Owner');
     assert.equal(fallback.originOutcode, 'SW4');
     assert.equal(fallback.defaultMaxTravelMinutes, 35);
+  });
+
+  it('resolveActionHmacSecret fails closed in live mode and generates random ephemeral secrets in dry-run', () => {
+    const warnings = [];
+    const logger = { info: () => {}, warn: (m) => warnings.push(m), error: () => {} };
+
+    // Valid configured secret is returned verbatim
+    const configured = 'a'.repeat(32);
+    assert.equal(
+      resolveActionHmacSecret({ MAGPIE_ACTION_HMAC_SECRET: configured }, false, logger),
+      configured,
+    );
+    assert.equal(warnings.length, 0);
+
+    // Live mode (dryRun=false) rejects missing or short secret
+    assert.throws(
+      () => resolveActionHmacSecret({}, false, logger),
+      /MAGPIE_ACTION_HMAC_SECRET/,
+    );
+    assert.throws(
+      () => resolveActionHmacSecret({ MAGPIE_ACTION_HMAC_SECRET: 'short' }, false, logger),
+      /MAGPIE_ACTION_HMAC_SECRET/,
+    );
+
+    // Dry-run mode generates unique random 64-hex-char ephemeral secrets and warns
+    const s1 = resolveActionHmacSecret({}, true, logger);
+    const s2 = resolveActionHmacSecret({}, true, logger);
+    assert.match(s1, /^[0-9a-f]{64}$/);
+    assert.match(s2, /^[0-9a-f]{64}$/);
+    assert.notEqual(s1, s2);
+    assert.equal(warnings.length, 2);
   });
 });

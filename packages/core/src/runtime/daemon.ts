@@ -9,7 +9,12 @@ import type {
 } from '@magpie/contracts';
 import { AIProviderRouter } from '../ai/router.js';
 import { loadPluginsConfig } from '../config/loader.js';
-import { loadDotEnv, createRotatingLogger, createDefaultProfile } from './bootstrap.js';
+import {
+  loadDotEnv,
+  createRotatingLogger,
+  createDefaultProfile,
+  resolveActionHmacSecret,
+} from './bootstrap.js';
 import { MagpieOrchestrator } from '../orchestrator/orchestrator.js';
 import { QuotaGovernor } from '../quota/quota-governor.js';
 import { ActionTokenService } from '../security/action-tokens.js';
@@ -106,6 +111,7 @@ async function buildNotifier(
     serverUrl: process.env.NTFY_SERVER_URL ?? 'https://ntfy.sh',
     topic,
     mode: ntfyCfg.mode,
+    pwaBaseUrl: process.env.MAGPIE_PWA_BASE_URL,
     quietHours: ntfyCfg.quietHours,
   });
 }
@@ -136,7 +142,7 @@ export async function startDaemon(): Promise<void> {
   mkdirSync(dirname(dbPath), { recursive: true });
   const storage = new SqliteStorageProvider(dbPath);
   const quotaGovernor = new QuotaGovernor(storage, config.core.quota.hardCapRatio);
-  const hmacSecret = process.env.MAGPIE_ACTION_HMAC_SECRET ?? 'dev-insecure-local-secret-change-me';
+  const hmacSecret = resolveActionHmacSecret(process.env, config.core.dryRun, logger);
   const actionTokens = new ActionTokenService({
     secret: hmacSecret,
     storage,
