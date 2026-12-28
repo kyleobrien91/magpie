@@ -102,7 +102,9 @@ export class ActionTokenService {
       new Date(nowMs).toISOString(),
     );
     if (!consumed) {
-      throw new ActionTokenError('Action token already used or expired', 401);
+      // Token was already consumed (replay). Expiry is rejected earlier (401) in
+      // decodeAndValidatePayload, so a consumeAtomic miss here is a conflict, not an auth failure.
+      throw new ActionTokenError('Action token already used', 409);
     }
 
     return { payload: consumed };

@@ -66,6 +66,12 @@ export interface UndoResult {
   cancelledJobs: number;
 }
 
+interface ResolvedTravel {
+  estimatedMinutes: number;
+  distanceMiles: number;
+  borderline: boolean;
+}
+
 export class MagpieOrchestrator {
   private readonly config: PluginsConfig;
   private readonly storage: IStorageProvider;
@@ -237,13 +243,13 @@ export class MagpieOrchestrator {
   private async resolveTravelEstimate(
     item: WantedItem,
     raw: RawListing,
-  ): Promise<number | undefined> {
+  ): Promise<ResolvedTravel | undefined> {
     if (
       raw.estimatedTravelMinutes !== undefined ||
       !this.availabilityProvider ||
       raw.locationPrecision === 'unknown'
     ) {
-      return raw.estimatedTravelMinutes;
+      return undefined;
     }
 
     const maxTravelMinutes =
@@ -261,7 +267,11 @@ export class MagpieOrchestrator {
       maxTravelMinutes,
       this.config.core.borderlineTravelMarginPercent,
     );
-    return estimate.estimatedMinutes;
+    return {
+      estimatedMinutes: estimate.estimatedMinutes,
+      distanceMiles: estimate.distanceMiles,
+      borderline: estimate.borderline,
+    };
   }
 
   private async upsertDiscoveredListing(
@@ -270,7 +280,9 @@ export class MagpieOrchestrator {
     raw: RawListing,
   ): Promise<Listing> {
     const nowIso = this.clock().toISOString();
-    const estimatedTravelMinutes = await this.resolveTravelEstimate(item, raw);
+    const resolvedTravel = await this.resolveTravelEstimate(item, raw);
+    const estimatedTravelMinutes =
+      resolvedTravel?.estimatedMinutes ?? raw.estimatedTravelMinutes;
     return this.storage.listings.upsertByExternalId({
       id: `${connectorId}:${raw.externalId}`,
       platform: connectorId,
@@ -286,10 +298,11 @@ export class MagpieOrchestrator {
       latitude: raw.latitude,
       longitude: raw.longitude,
       estimatedTravelMinutes,
+      ...(resolvedTravel ? { estimatedDistanceMiles: resolvedTravel.distanceMiles } : {}),
       postedAt: raw.postedAt,
       giverHandle: raw.giverHandle,
       status: raw.status,
-      travelBorderline: false,
+      travelBorderline: resolvedTravel?.borderline ?? false,
       createdAt: nowIso,
       updatedAt: nowIso,
     });

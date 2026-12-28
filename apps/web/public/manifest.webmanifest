@@ -1,0 +1,9 @@
+{
+  "name": "Magpie",
+  "short_name": "Magpie",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "description": "London £0 free-item discovery & pickup coordinator"
+}
