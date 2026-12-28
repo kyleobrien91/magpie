@@ -5,6 +5,7 @@
     { "path": "packages/core" },
     { "path": "plugins/connectors/mock" },
     { "path": "plugins/ai/mock" },
+    { "path": "plugins/ai/free-http" },
     { "path": "plugins/availability/weekly-rules" }
   ]
 }
