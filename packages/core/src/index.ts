@@ -8,3 +8,8 @@ export * from './matching/stage2.js';
 export * from './workers/pool.js';
 export * from './config/loader.js';
 export * from './orchestrator/orchestrator.js';
+export * from './runtime/bootstrap.js';
+export * from './runtime/scheduler.js';
+export * from './server/http-helpers.js';
+export * from './server/action-handler.js';
+export * from './server/http-server.js';
